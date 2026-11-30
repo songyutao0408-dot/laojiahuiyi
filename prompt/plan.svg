@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="990" height="1120" viewBox="0 0 990 1120" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2b2b2b"/></marker>
+  <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d23"/></marker>
+  <marker id="tick" viewBox="0 0 2 10" refX="1" refY="5" markerWidth="2" markerHeight="10"><rect width="2" height="10" fill="#2b2b2b"/></marker>
+  <style>.b{font-size:13px;font-weight:600;fill:#2b2b2b}.s{font-size:11px;fill:#333}.xs{font-size:9px;fill:#555}</style>
+</defs>
+<rect width="100%" height="100%" fill="#faf7f0"/>
+<text x="130" y="40" font-size="18" font-weight="700" fill="#2b2b2b">任县老家院子 · 俯视平面图（约 1990 年代）</text>
+<rect x="130" y="130" width="750" height="900" fill="#e3cf9f" stroke="#2b2b2b" stroke-width="1"/>
+<line x1="155" y1="130" x2="155" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="205" y1="130" x2="205" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="255" y1="130" x2="255" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="305" y1="130" x2="305" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="355" y1="130" x2="355" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="405" y1="130" x2="405" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="455" y1="130" x2="455" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="505" y1="130" x2="505" y2="1030" stroke="#000" stroke-opacity="0.35" stroke-width="1.2"/>
+<line x1="555" y1="130" x2="555" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="605" y1="130" x2="605" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="655" y1="130" x2="655" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="705" y1="130" x2="705" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="755" y1="130" x2="755" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="805" y1="130" x2="805" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="855" y1="130" x2="855" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="130" x2="880" y2="130" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="180" x2="880" y2="180" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="230" x2="880" y2="230" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="280" x2="880" y2="280" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="330" x2="880" y2="330" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="380" x2="880" y2="380" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="430" x2="880" y2="430" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="480" x2="880" y2="480" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="530" x2="880" y2="530" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="580" x2="880" y2="580" stroke="#000" stroke-opacity="0.35" stroke-width="1.2"/>
+<line x1="130" y1="630" x2="880" y2="630" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="680" x2="880" y2="680" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="730" x2="880" y2="730" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="780" x2="880" y2="780" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="830" x2="880" y2="830" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="880" x2="880" y2="880" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="930" x2="880" y2="930" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="980" x2="880" y2="980" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<line x1="130" y1="1030" x2="880" y2="1030" stroke="#000" stroke-opacity="0.08" stroke-width="1"/>
+<rect x="755" y="410" width="105" height="322.5" fill="#7a9a4a" fill-opacity="0.35" stroke="#7a9a4a" stroke-width="1.5"/>
+<rect x="760" y="412.5" width="95" height="205" fill="#7a9a4a" fill-opacity="0.45" stroke="none"/>
+<circle cx="770" cy="422.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="422.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="447.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="447.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="472.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="472.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="497.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="497.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="522.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="522.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="547.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="547.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="572.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="572.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="597.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="597.5" r="2" fill="#6b5a2a"/>
+<text x="807.5" y="520" class="s" text-anchor="middle">丝瓜</text>
+<rect x="760" y="632.5" width="95" height="97.5" fill="#7a9a4a" fill-opacity="0.45" stroke="none"/>
+<circle cx="770" cy="642.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="642.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="667.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="667.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="692.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="692.5" r="2" fill="#6b5a2a"/>
+<circle cx="770" cy="717.5" r="2" fill="#6b5a2a"/>
+<circle cx="845" cy="717.5" r="2" fill="#6b5a2a"/>
+<text x="807.5" y="686.3" class="s" text-anchor="middle">豆角</text>
+<rect x="130" y="380" width="20" height="100" fill="#a68a5b" stroke="#6e5a37" stroke-width="1"/>
+<rect x="130" y="730" width="20" height="120" fill="#a68a5b" stroke="#6e5a37" stroke-width="1"/>
+<rect x="130" y="960" width="20" height="70" fill="#a68a5b" stroke="#6e5a37" stroke-width="1"/>
+<rect x="130" y="1010" width="750" height="20" fill="#a68a5b" stroke="#6e5a37" stroke-width="1"/>
+<rect x="860" y="380" width="20" height="650" fill="#a68a5b" stroke="#6e5a37" stroke-width="1"/>
+<rect x="130" y="130" width="450" height="250" fill="#d98a6c" fill-opacity="0.25" stroke="none"/>
+<rect x="130" y="130" width="450" height="12" fill="#b5523b" stroke="none"/>
+<rect x="130" y="368" width="55" height="12" fill="#b5523b" stroke="none"/>
+<rect x="185" y="368" width="60" height="12" fill="#cfe6f2" stroke="#2b2b2b" stroke-width="0.8"/>
+<rect x="245" y="368" width="50" height="12" fill="#b5523b" stroke="none"/>
+<line x1="295" y1="368" x2="295" y2="323" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M295,323 A45,45 0 0 1 340,368" fill="none" stroke="#2b2b2b" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="340" y="368" width="140" height="12" fill="#b5523b" stroke="none"/>
+<rect x="480" y="368" width="50" height="12" fill="#cfe6f2" stroke="#2b2b2b" stroke-width="0.8"/>
+<rect x="530" y="368" width="50" height="12" fill="#b5523b" stroke="none"/>
+<rect x="130" y="130" width="12" height="250" fill="#b5523b" stroke="none"/>
+<rect x="568" y="130" width="12" height="250" fill="#b5523b" stroke="none"/>
+<text x="324.1" y="255" class="b" text-anchor="middle">西北屋</text>
+<text x="324.1" y="280" class="s" text-anchor="middle">室内 8.6×4.5 m · 高 3.5 m</text>
+<rect x="580" y="130" width="300" height="250" fill="#d98a6c" fill-opacity="0.25" stroke="none"/>
+<rect x="580" y="130" width="300" height="12" fill="#b5523b" stroke="none"/>
+<rect x="580" y="368" width="90" height="12" fill="#b5523b" stroke="none"/>
+<line x1="670" y1="368" x2="670" y2="323" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M670,323 A45,45 0 0 1 715,368" fill="none" stroke="#2b2b2b" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="715" y="368" width="50" height="12" fill="#b5523b" stroke="none"/>
+<rect x="765" y="368" width="60" height="12" fill="#cfe6f2" stroke="#2b2b2b" stroke-width="0.8"/>
+<rect x="825" y="368" width="55" height="12" fill="#b5523b" stroke="none"/>
+<rect x="580" y="130" width="12" height="250" fill="#b5523b" stroke="none"/>
+<rect x="868" y="130" width="12" height="250" fill="#b5523b" stroke="none"/>
+<text x="730" y="255" class="b" text-anchor="middle">东北屋</text>
+<text x="730" y="280" class="s" text-anchor="middle">室内 5.6×4.5 m · 高 3.5 m</text>
+<rect x="424" y="142" width="12" height="107.5" fill="#b5523b" stroke="none"/>
+<rect x="424" y="289.5" width="12" height="78.5" fill="#b5523b" stroke="none"/>
+<line x1="421" y1="247" x2="421" y2="292" stroke="#c42a30" stroke-width="2" stroke-dasharray="2 2"/>
+<rect x="436" y="142" width="138" height="92.5" fill="#d8c08a" stroke="#2b2b2b" stroke-width="0.8"/>
+<text x="505" y="195.8" class="s" text-anchor="middle">炕</text>
+<circle cx="455" cy="349" r="16.5" fill="#3f4a4a" stroke="#2b2b2b" stroke-width="0.8"/>
+<rect x="476.5" y="349.5" width="95" height="16" fill="#b89a48" stroke="#2b2b2b" stroke-width="0.6"/>
+<text x="521.5" y="340.5" class="xs" text-anchor="middle">做蜡烛的器具</text>
+<rect x="143.1" y="143.1" width="81" height="223.8" fill="#a8784a" stroke="#2b2b2b" stroke-width="0.8"/>
+<text x="183.6" y="285" class="s" text-anchor="middle">木头炕</text>
+<rect x="267" y="143.1" width="80" height="20" fill="#8a5a3a" stroke="#2b2b2b" stroke-width="0.6"/>
+<rect x="277" y="158.1" width="60" height="29" fill="#a06a44" stroke="#2b2b2b" stroke-width="0.6"/>
+<rect x="252" y="162.1" width="22" height="21" fill="#b07a50" stroke="#2b2b2b" stroke-width="0.4"/>
+<rect x="340" y="162.1" width="22" height="21" fill="#b07a50" stroke="#2b2b2b" stroke-width="0.4"/>
+<text x="307" y="202.1" class="xs" text-anchor="middle">条几·柜桌</text>
+<circle cx="267" cy="334.5" r="20" fill="#5c3a24" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="410" cy="352" r="10" fill="#6f9a86" stroke="#2b2b2b" stroke-width="0.6"/>
+<rect x="399.9" y="189" width="23" height="46" fill="#aa6030" stroke="#2b2b2b" stroke-width="0.6"/>
+<text x="379" y="217" class="xs" text-anchor="end">缝纫机</text>
+<text x="324.1" y="307" class="s" text-anchor="middle">外屋</text>
+<text x="505" y="259.5" class="s" text-anchor="middle">里屋</text>
+<circle cx="609.5" cy="344.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="609.5" cy="298.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="609.5" cy="252.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="609.5" cy="206.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="609.5" cy="165.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="655.5" cy="165.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="701.5" cy="165.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="747.5" cy="165.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="793.5" cy="165.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<circle cx="839.5" cy="165.5" r="21.5" fill="#d8d4c8" stroke="#2b2b2b" stroke-width="0.6"/>
+<text x="666" y="204.5" class="xs">石灰大缸（粮食）</text>
+<rect x="743.5" y="291.5" width="100" height="75" fill="#b88a6a" stroke="#2b2b2b" stroke-width="0.6"/>
+<text x="793.5" y="338" class="xs" text-anchor="middle">床</text>
+<rect x="130" y="480" width="150" height="250" fill="#d98a6c" fill-opacity="0.25" stroke="none"/>
+<rect x="130" y="480" width="150" height="12" fill="#b5523b" stroke="none"/>
+<rect x="130" y="718" width="150" height="12" fill="#b5523b" stroke="none"/>
+<rect x="130" y="480" width="12" height="250" fill="#b5523b" stroke="none"/>
+<rect x="268" y="480" width="12" height="37.5" fill="#b5523b" stroke="none"/>
+<line x1="268" y1="562.5" x2="223" y2="562.5" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M223,562.5 A45,45 0 0 1 268,517.5" fill="none" stroke="#2b2b2b" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="268" y="562.5" width="12" height="77.5" fill="#b5523b" stroke="none"/>
+<rect x="268" y="640" width="12" height="40" fill="#cfe6f2" stroke="#2b2b2b" stroke-width="0.8"/>
+<rect x="268" y="680" width="12" height="50" fill="#b5523b" stroke="none"/>
+<text x="205" y="605" class="b" text-anchor="middle">厨房</text>
+<text x="205" y="630" class="s" text-anchor="middle">高 2.3 m</text>
+<rect x="142" y="492" width="63" height="73" fill="#8a8a8a" stroke="#2b2b2b" stroke-width="0.8"/>
+<circle cx="173.5" cy="536" r="17.5" fill="#333"/>
+<text x="173.5" y="582.5" class="s" text-anchor="middle">灶台</text>
+<rect x="140" y="490" width="25" height="25" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="4 2"/>
+<text x="172.5" y="485" class="s">烟囱</text>
+<rect x="280" y="380" width="465" height="45" fill="#d8d3c4" fill-opacity="0.5" stroke="#2b2b2b" stroke-width="0.6"/>
+<rect x="280" y="380" width="465" height="30" fill="#d8d3c4" fill-opacity="0.7" stroke="#2b2b2b" stroke-width="0.6"/>
+<rect x="280" y="380" width="465" height="15" fill="#d8d3c4" fill-opacity="0.9" stroke="#2b2b2b" stroke-width="0.6"/>
+<text x="685" y="411" class="xs" text-anchor="middle">石灰台阶（连通）</text>
+<rect x="564.5" y="380" width="31" height="16" fill="#b8322a" stroke="#2b2b2b" stroke-width="0.8"/>
+<text x="585" y="442.5" class="s" text-anchor="middle" fill="#b8322a">天地神位</text>
+<circle cx="402.5" cy="462.5" r="21.5" fill="#3a2e24" stroke="#2b2b2b" stroke-width="1"/>
+<circle cx="402.5" cy="462.5" r="14.399999999999999" fill="#5f7d8a"/>
+<text x="430" y="468.5" class="s">水缸</text>
+<rect x="370" y="895" width="255" height="107.5" fill="#9a9a3a" fill-opacity="0.35" stroke="#7a7a2a" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="380" cy="905" r="3" fill="#d8a820"/>
+<circle cx="596.6" cy="966.8" r="3" fill="#d8a820"/>
+<circle cx="393.4" cy="979.4" r="3" fill="#d8a820"/>
+<circle cx="511.2" cy="957.4" r="3" fill="#d8a820"/>
+<circle cx="467.8" cy="963.1" r="3" fill="#d8a820"/>
+<circle cx="486.6" cy="936.3" r="3" fill="#d8a820"/>
+<circle cx="527.1" cy="986.4" r="3" fill="#d8a820"/>
+<circle cx="418.9" cy="948.8" r="3" fill="#d8a820"/>
+<circle cx="457.3" cy="951" r="3" fill="#d8a820"/>
+<circle cx="506.8" cy="912" r="3" fill="#d8a820"/>
+<circle cx="608.3" cy="929.5" r="3" fill="#d8a820"/>
+<circle cx="573" cy="971.9" r="3" fill="#d8a820"/>
+<circle cx="422.1" cy="949.7" r="3" fill="#d8a820"/>
+<circle cx="613.9" cy="927.6" r="3" fill="#d8a820"/>
+<circle cx="571.8" cy="988.3" r="3" fill="#d8a820"/>
+<circle cx="483.8" cy="916.7" r="3" fill="#d8a820"/>
+<circle cx="597.8" cy="964.6" r="3" fill="#d8a820"/>
+<circle cx="482" cy="936.8" r="3" fill="#d8a820"/>
+<circle cx="531.4" cy="957.2" r="3" fill="#d8a820"/>
+<circle cx="455.8" cy="926" r="3" fill="#d8a820"/>
+<circle cx="558.7" cy="953.8" r="3" fill="#d8a820"/>
+<circle cx="510.7" cy="938" r="3" fill="#d8a820"/>
+<circle cx="535.3" cy="935.4" r="3" fill="#d8a820"/>
+<circle cx="478.5" cy="907.5" r="3" fill="#d8a820"/>
+<circle cx="411.9" cy="928.3" r="3" fill="#d8a820"/>
+<circle cx="457.7" cy="926.2" r="3" fill="#d8a820"/>
+<text x="497.5" y="953.8" class="b" text-anchor="middle">洋姜</text>
+<rect x="365" y="827.5" width="90" height="30" fill="#7d8c96" fill-opacity="0.85" stroke="#2b2b2b" stroke-width="0.8" transform="rotate(-8 410 842.5)"/>
+<rect x="477.5" y="837.5" width="90" height="30" fill="#7d8c96" fill-opacity="0.85" stroke="#2b2b2b" stroke-width="0.8" transform="rotate(6 522.5 852.5)"/>
+<rect x="487.5" y="845" width="90" height="30" fill="#7d8c96" fill-opacity="0.85" stroke="#2b2b2b" stroke-width="0.8" transform="rotate(-17 532.5 860)"/>
+<rect x="632.5" y="942.5" width="90" height="30" fill="#7d8c96" fill-opacity="0.85" stroke="#2b2b2b" stroke-width="0.8" transform="rotate(-78 677.5 957.5)"/>
+<text x="410" y="820" class="s" text-anchor="middle">青石板</text>
+<circle cx="769" cy="395" r="16" fill="#5a8a3a" stroke="#d0182c" stroke-width="1.5"/>
+<text x="769" y="426" class="s" text-anchor="middle">指甲桃</text>
+<rect x="432" y="637.5" width="66" height="175" rx="3" fill="#2c5cb0" fill-opacity="0.85" stroke="#2b2b2b" stroke-width="0.8" transform="rotate(90 465 725)"/>
+<text x="465" y="730" class="s" text-anchor="middle" fill="#fff">三马车</text>
+<line x1="182.5" y1="747" x2="242.5" y2="747" stroke="#1a1a1a" stroke-width="3"/>
+<text x="212.5" y="764.5" class="s" text-anchor="middle">自行车</text>
+<rect x="760" y="745" width="100" height="115" fill="#5a4a38" fill-opacity="0.5" stroke="#2b2b2b" stroke-width="1.5"/>
+<ellipse cx="816" cy="831" rx="25" ry="12" fill="#1e1c1c" transform="rotate(180 816 831)"/>
+<ellipse cx="827.5" cy="779" rx="25" ry="12" fill="#1e1c1c" transform="rotate(170 827.5 779)"/>
+<text x="810" y="762.5" class="s" text-anchor="middle" fill="#fff">猪圈</text>
+<circle cx="870" cy="640" r="7.000000000000001" fill="#c8201c" stroke="#2b2b2b" stroke-width="0.8"/>
+<text x="857.5" y="645" class="s" text-anchor="end">公鸡</text>
+<circle cx="550" cy="625" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="567.5" cy="637.5" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="532.5" cy="642.5" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="625" cy="597.5" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="642.5" cy="610" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="390" cy="650" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="375" cy="670" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="600" cy="810" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="275" cy="795" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<circle cx="295" cy="780" r="3" fill="#f2d04a" stroke="#2b2b2b" stroke-width="0.4"/>
+<line x1="705" y1="810" x2="617" y2="744" stroke="#5a3e22" stroke-width="3"/>
+<line x1="661" y1="777" x2="641" y2="762" stroke="#8a5a2a" stroke-width="6"/>
+<text x="636" y="772" class="s" text-anchor="end">秋千</text>
+<circle cx="452.5" cy="565" r="10" fill="#26304c" stroke="#2b2b2b" stroke-width="1"/>
+<ellipse cx="427.5" cy="567.5" rx="15" ry="7.000000000000001" fill="#c8892f" stroke="#2b2b2b" stroke-width="0.8" transform="rotate(-10 427.5 567.5)"/>
+<text x="467.5" y="587.5" class="s">父亲</text>
+<text x="410" y="590" class="s" text-anchor="end">大黄</text>
+<rect x="130" y="380" width="150" height="100" fill="none" stroke="#7a5a3a" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="205" y="435" class="s" text-anchor="middle">空当 约 2 m</text>
+<rect x="760" y="860" width="100" height="150" fill="#d98a6c" fill-opacity="0.25" stroke="none"/>
+<rect x="760" y="860" width="100" height="12" fill="#b5523b" stroke="none"/>
+<rect x="760" y="998" width="100" height="12" fill="#b5523b" stroke="none"/>
+<rect x="760" y="860" width="12" height="17.5" fill="#b5523b" stroke="none"/>
+<rect x="760" y="912.5" width="12" height="97.5" fill="#b5523b" stroke="none"/>
+<rect x="848" y="860" width="12" height="150" fill="#b5523b" stroke="none"/>
+<text x="810" y="935" class="b" text-anchor="middle">茅厕</text>
+<text x="810" y="960" class="s" text-anchor="middle">无顶 · 墙高 1.3 m</text>
+<line x1="140" y1="850" x2="178.5" y2="888.5" stroke="#4a4a4a" stroke-width="4"/>
+<line x1="140" y1="960" x2="178.5" y2="921.5" stroke="#4a4a4a" stroke-width="4"/>
+<text x="127.5" y="897.5" class="b" text-anchor="end">大门</text>
+<text x="127.5" y="922.5" class="s" text-anchor="end">双开铁门 · 朝西</text>
+<path d="M75,950 L120,950" stroke="#2b2b2b" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="332.5" y="840" width="15" height="130" fill="#6fa3c7" stroke="#2b2b2b" stroke-width="1"/>
+<line x1="332.5" y1="840" x2="332.5" y2="970" stroke="#fff" stroke-width="2"/>
+<text x="355" y="900" class="b">影背墙</text>
+<text x="355" y="922.5" class="s">西面贴瓷砖画</text>
+<text x="355" y="942.5" class="s">（公园·湖·荷花）</text>
+<circle cx="585" cy="545" r="65" fill="#7fb2d6" fill-opacity="0.25"/>
+<rect x="560" y="517.5" width="50" height="45" fill="#b9b4a8" stroke="#2b2b2b" stroke-width="0.8"/>
+<circle cx="585" cy="535" r="6" fill="#2f4a35"/>
+<line x1="585" y1="535" x2="585" y2="552.5" stroke="#2f4a35" stroke-width="3"/>
+<line x1="585" y1="535" x2="585" y2="502.5" stroke="#2f4a35" stroke-width="2"/>
+<circle cx="585" cy="550" r="7.5" fill="#9aa3a8" stroke="#2b2b2b" stroke-width="0.8"/>
+<text x="615" y="565" class="b">压水井</text>
+<circle cx="360" cy="510" r="250" fill="#4f7d3a" fill-opacity="0.12" stroke="#4f7d3a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="360" cy="510" r="15" fill="#5a3e22"/>
+<text x="360" y="537.5" class="b" text-anchor="middle" fill="#4f7d3a">梧桐（西）</text>
+<text x="360" y="557.5" class="s" text-anchor="middle">高 10 m</text>
+<circle cx="720" cy="510" r="250" fill="#4f7d3a" fill-opacity="0.12" stroke="#4f7d3a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="720" cy="510" r="15" fill="#5a3e22"/>
+<text x="720" y="537.5" class="b" text-anchor="middle" fill="#4f7d3a">梧桐（东）</text>
+<text x="720" y="557.5" class="s" text-anchor="middle">高 10 m</text>
+<circle cx="585" cy="495" r="70" fill="#a33a2a" fill-opacity="0.12" stroke="#a33a2a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="585" cy="495" r="4" fill="#5a3e22"/>
+<text x="585" y="485" class="b" text-anchor="middle" fill="#a33a2a">石榴</text>
+<text x="585" y="505" class="s" text-anchor="middle">高 3 m</text>
+<circle cx="705" cy="810" r="150" fill="#7b6a2a" fill-opacity="0.12" stroke="#7b6a2a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="705" cy="810" r="8.5" fill="#5a3e22"/>
+<text x="705" y="837.5" class="b" text-anchor="middle" fill="#7b6a2a">枣树</text>
+<text x="705" y="857.5" class="s" text-anchor="middle">高 5.8 m</text>
+<circle cx="170" cy="905" r="5" fill="#d23"/>
+<path d="M170,905 L210,905" stroke="#d23" stroke-width="2" marker-end="url(#arrR)"/>
+<text x="175" y="892.5" class="s" fill="#d23">起点</text>
+<circle cx="505" cy="580" r="3" fill="none" stroke="#000"/>
+<text x="510" y="574" class="xs">原点 (0,0)</text>
+<line x1="130" y1="100" x2="880" y2="100" stroke="#2b2b2b" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<text x="505" y="94" class="s" text-anchor="middle">东西 15 m</text>
+<line x1="910" y1="130" x2="910" y2="1030" stroke="#2b2b2b" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<text x="918" y="580" class="s" transform="rotate(90 918 580)" text-anchor="middle">南北 18 m（含北屋）</text>
+<text x="155" y="1044" class="xs" text-anchor="middle">-7</text>
+<text x="205" y="1044" class="xs" text-anchor="middle">-6</text>
+<text x="255" y="1044" class="xs" text-anchor="middle">-5</text>
+<text x="305" y="1044" class="xs" text-anchor="middle">-4</text>
+<text x="355" y="1044" class="xs" text-anchor="middle">-3</text>
+<text x="405" y="1044" class="xs" text-anchor="middle">-2</text>
+<text x="455" y="1044" class="xs" text-anchor="middle">-1</text>
+<text x="505" y="1044" class="xs" text-anchor="middle">0</text>
+<text x="555" y="1044" class="xs" text-anchor="middle">1</text>
+<text x="605" y="1044" class="xs" text-anchor="middle">2</text>
+<text x="655" y="1044" class="xs" text-anchor="middle">3</text>
+<text x="705" y="1044" class="xs" text-anchor="middle">4</text>
+<text x="755" y="1044" class="xs" text-anchor="middle">5</text>
+<text x="805" y="1044" class="xs" text-anchor="middle">6</text>
+<text x="855" y="1044" class="xs" text-anchor="middle">7</text>
+<text x="124" y="133" class="xs" text-anchor="end">-9</text>
+<text x="124" y="183" class="xs" text-anchor="end">-8</text>
+<text x="124" y="233" class="xs" text-anchor="end">-7</text>
+<text x="124" y="283" class="xs" text-anchor="end">-6</text>
+<text x="124" y="333" class="xs" text-anchor="end">-5</text>
+<text x="124" y="383" class="xs" text-anchor="end">-4</text>
+<text x="124" y="433" class="xs" text-anchor="end">-3</text>
+<text x="124" y="483" class="xs" text-anchor="end">-2</text>
+<text x="124" y="533" class="xs" text-anchor="end">-1</text>
+<text x="124" y="583" class="xs" text-anchor="end">0</text>
+<text x="124" y="633" class="xs" text-anchor="end">1</text>
+<text x="124" y="683" class="xs" text-anchor="end">2</text>
+<text x="124" y="733" class="xs" text-anchor="end">3</text>
+<text x="124" y="783" class="xs" text-anchor="end">4</text>
+<text x="124" y="833" class="xs" text-anchor="end">5</text>
+<text x="124" y="883" class="xs" text-anchor="end">6</text>
+<text x="124" y="933" class="xs" text-anchor="end">7</text>
+<text x="124" y="983" class="xs" text-anchor="end">8</text>
+<text x="124" y="1033" class="xs" text-anchor="end">9</text>
+<g transform="translate(940,60)"><circle r="24" fill="#fff" stroke="#2b2b2b"/><path d="M0,-20 L7,3 L0,0 L-7,3 Z" fill="#c22"/><path d="M0,20 L7,3 L0,0 L-7,3 Z" fill="#999"/><text y="-28" text-anchor="middle" class="b">北</text></g>
+<g transform="translate(130,1070)">
+<rect width="50" height="6" fill="#000"/><rect x="50" width="50" height="6" fill="#fff" stroke="#000"/><text y="20" class="xs">0</text><text x="50" y="20" class="xs" text-anchor="middle">1</text><text x="100" y="20" class="xs" text-anchor="middle">2 m</text>
+<text x="130" y="8" class="xs">坐标：+X 东，-Z 北，1 单位 = 1 m · 网格 1 m · 虚线圈 = 树冠投影 · 红点 = “走进去”起点</text>
+</g>
+</svg>
