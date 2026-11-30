@@ -86,7 +86,7 @@
   - **柜桌**：长 1.2 m、高 0.8 m，摆在条几前面，后半截塞在条几底下；两扇对开柜门，中间两根铜拉手，底下一圈带弯脚的牙板
   - **两把木椅子**：柜桌左右各一把，枣红色，椅背四根竖棂，面朝南
   - **黑白电视**：放在柜桌上，偏右。14 寸左右，棕灰色壳子，左边圆角灰绿屏幕，右边控制面板（红指示灯、几个小按钮、两个大旋钮、喇叭格栅），后面一个大屁股 ［附件：[黑白电视](../assets/west-room-outer/tv-black-white.png)］（壳子颜色、位置以家具参考图为准）
-  - **老式座钟**：放在条几左边。横放的橙黄色木壳，中间一块拱顶，两边立柱镶着浅色人字纹木条；大圆钟面、镀铬的圈、凸玻璃，黑色阿拉伯数字，两个上弦孔；**指针走的是现在的时间** ［附件：座钟原照片没保存下来，样子见[家具参考图](../assets/west-room-outer/furniture-altar-cabinet-chairs.webp)左边那座和上面的文字描述］
+  - **老式座钟**：放在条几左边。横放的橙黄色木壳，中间一块拱顶，两边立柱镶着浅色人字纹木条；大圆钟面、镀铬的圈、凸玻璃，黑色阿拉伯数字，两个上弦孔；**指针走的是现在的时间** ［附件：[座钟](../assets/west-room-outer/clock-arched.jpg)］
   - **条几右边的杂物**：两个印花暖水壶（一红一绿）、一个红漆茶盘（白瓷茶壶、四个茶杯）、一个铁茶叶筒
 - **靠南墙一张折叠圆桌** ［附件：[圆桌（只参考样式，桌面要深色斑驳）](../assets/west-room-outer/round-table.png)］：在南窗和屋门之间；桌面深色、斑驳，漆磨掉一块块，有碗底白圈和划痕；一圈包边，铁管交叉腿生了锈
 - **进门右手边的墙角**（外屋东南角）：一个九十年代的绿漆铁管洗脸盆架，上下两个圈，靠墙两根伸上去搭毛巾
@@ -102,7 +102,7 @@
   - 屋顶正中吊一只约 15 瓦的梨形白炽灯泡，花线、黑胶木灯头，光昏黄
 - **开关这面墙（隔墙）上挂三张九十年代初的明星挂历**（红毛衣“吉祥如意”、泳装、格子衬衫）：上沿一根铁皮夹条，一根线挂在钉子上，纸发黄、微微往外翘；炕头两张，门洞南边一张 ［附件：[红毛衣“吉祥如意”](../assets/west-room-inner/calendars/cal-1-red-sweater.jpg)、[泳装](../assets/west-room-inner/calendars/cal-2-swimsuit.jpg)、[格子衬衫](../assets/west-room-inner/calendars/cal-3-plaid-shirt.jpg)］
 - **进门右手边（西南角）一口水缸**，里面有水，缸口半盖一块木盖
-- **水缸往东是两台做蜡烛的器具** ［附件：器具原照片没保存下来，按下面的文字描述做］：
+- **水缸往东是两台做蜡烛的器具** ［附件：[做蜡烛的器具](../assets/west-room-inner/candle-making-machines.png)］：
   - 长条形、上宽下窄的铁皮槽子，外壳黄铜色，糊满一道道蜡泪
   - 顶上一块浇蜡的铁板，露出三排刚顶上来的白蜡烛头
   - 底下是矮铁架子，一根胶皮水管从墙上的钉子搭下来接到槽子上
@@ -226,7 +226,7 @@
 ### 9. 院子里的人、动物和东西
 
 - **父亲和大黄**：在西梧桐树干东边、树冠底下，不挡厨房门口
-  - **父亲**：按现在约 70 岁的样子，身高约 1.72 m ［附件：父亲的照片涉及隐私，没有放进这个仓库；需要时另外提供，只作衣着、发型、身形参考］
+  - **父亲**：按现在约 70 岁的样子，身高约 1.72 m ［附件：[父亲正面全身照（最终参考）](../assets/characters/father-3-full-body-final.jpg)，早期参考 [半身照](../assets/characters/father-1-upper-body.jpg)、[全身照](../assets/characters/father-2-full-body.jpg)；只作衣着、发型、身形参考，不要贴脸］
     - **不要把照片上的脸贴到 3D 头上**：做程序化 3D 人物，脸是建模加手画的，像不像无所谓
     - 宽脸，黑短发往后梳、额角略往后退，浓眉，细长眼，有法令纹、抬头纹
     - 淡紫灰长袖衬衫，外面一件藏青格子开衫毛背心（V 领、一排扣子、罗纹下摆），黑运动裤（左大腿一个小白标），黑运动鞋
@@ -389,9 +389,9 @@
 12. 院子里的车：时风三马车、二八自行车
 
 **附件清单**（都在本仓库 `assets/` 里，逐张说明见 [assets/README.md](../assets/README.md)）：
-- 西北屋外屋：[木板门](../assets/west-room-outer/door-plank.png)、[条几柜桌椅子](../assets/west-room-outer/furniture-altar-cabinet-chairs.webp)、[黑白电视](../assets/west-room-outer/tv-black-white.png)、[圆桌](../assets/west-room-outer/round-table.png)、[洋瓷脸盆](../assets/west-room-outer/washbasin-enamel.webp)、[缝纫机](../assets/west-room-outer/sewing-machine.png)
-- 西北屋里屋：[豆绿衣柜碗柜](../assets/west-room-inner/wardrobe-sideboard.webp)、三张挂历（[1](../assets/west-room-inner/calendars/cal-1-red-sweater.jpg) [2](../assets/west-room-inner/calendars/cal-2-swimsuit.jpg) [3](../assets/west-room-inner/calendars/cal-3-plaid-shirt.jpg)）
+- 西北屋外屋：[木板门](../assets/west-room-outer/door-plank.png)、[座钟](../assets/west-room-outer/clock-arched.jpg)、[条几柜桌椅子](../assets/west-room-outer/furniture-altar-cabinet-chairs.webp)、[黑白电视](../assets/west-room-outer/tv-black-white.png)、[圆桌](../assets/west-room-outer/round-table.png)、[洋瓷脸盆](../assets/west-room-outer/washbasin-enamel.webp)、[缝纫机](../assets/west-room-outer/sewing-machine.png)
+- 西北屋里屋：[做蜡烛的器具](../assets/west-room-inner/candle-making-machines.png)、[豆绿衣柜碗柜](../assets/west-room-inner/wardrobe-sideboard.webp)、三张挂历（[1](../assets/west-room-inner/calendars/cal-1-red-sweater.jpg) [2](../assets/west-room-inner/calendars/cal-2-swimsuit.jpg) [3](../assets/west-room-inner/calendars/cal-3-plaid-shirt.jpg)）
 - 厨房：[外观](../assets/kitchen/exterior.webp)、[屋里](../assets/kitchen/interior.webp)、[屋里堆的东西](../assets/kitchen/interior-items.webp)、灶台风箱（[1](../assets/kitchen/stove-bellows-1.webp) [2](../assets/kitchen/stove-bellows-2.jpg)）
 - 院子：时风三马车三张（[1](../assets/yard/tricycle-1-old.webp) [2](../assets/yard/tricycle-2.png) [3](../assets/yard/tricycle-3.webp)）、[指甲桃](../assets/yard/impatiens.jpg)
 - 背景音乐：[bgm.mp3](../assets/audio/bgm.mp3)
-- 没有放进来的：父亲的照片（隐私）、座钟和做蜡烛器具的原照片（当初的对话记录里没保存下来，按文字描述做）
+- 人物：父亲的照片三张（[最终参考](../assets/characters/father-3-full-body-final.jpg)、[半身](../assets/characters/father-1-upper-body.jpg)、[全身](../assets/characters/father-2-full-body.jpg)），只作衣着参考，不要贴脸
