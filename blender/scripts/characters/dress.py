@@ -225,7 +225,7 @@ def vest(h, d, k, mats, col, f, vneck=.17, hem=-.050, thick=.0045):
     Q = Q + dl[j] * (1 - ease(np.sqrt(dd[np.arange(len(Q)), j]), 0, .075 * s))[:, None]
     D = {'背心_P': Q, '背心_F': G, '背心_UV': uv, '背心_part': np.zeros(len(Q), int), '背心_R': Rq}
     from characters.build import garment
-    garment('父亲', D, '背心', knit, col, f, thick, 1, 1.72)
+    garment('父亲', D, '背心', knit, col, f, thick, height=1.72)
     for L in loops(G):
         if len(L) < 30:
             continue

@@ -139,7 +139,7 @@ class Head:
         return ((X.reshape(-1, 3) - self.H) @ self.R.T + self.O).reshape(X.shape)
 
     # -------------------------------------------------------- 发型
-    def short(self, n, line, top, side, mat, col, f, back=1.0, rise=.35, seed=0, whorl=None, name='头发', clump=.35, r=.00010):
+    def short(self, n, line, top, side, mat, col, f, back=1.0, rise=.35, seed=0, whorl=None, name='头发', clump=.35, r=.00012):
         """短发。back：头顶往后梳（1）还是往前趴（-1）；whorl：从头顶旋往四周"""
         rng = np.random.default_rng(seed)
         P, N = self.roots(n, line, rng)
@@ -165,13 +165,13 @@ class Head:
         X = self.grow(P, N, L, 8, field, off, .45, clump, None, rng, tang=rise * .8)
         return curves(name, self.posed(X), np.full(len(X), r), np.full(len(X), r * .35), mat, col, f)
 
-    def bob(self, n, mat, col, f, brow=.20, low=-1.15, seed=0, name='头发'):
+    def bob(self, n, mat, col, f, brow=.20, low=-.98, seed=0, name='头发'):
         """齐耳短发：前头齐眉刘海，两边和后头剪得齐齐的"""
         rng = np.random.default_rng(seed)
         line = BOB
         P, N = self.roots(n, line, rng)
         a = np.abs(self.az(P))
-        fr = (a < 42) & (P[:, 1] < self.c[1] - .02)
+        fr = (a < 36 + 14 * rng.random(len(P))) & (P[:, 1] < self.c[1] - .02)
         crown = np.array([0, self.c[1] + .012, self.top])
         L = np.where(fr, .125, .27) * self.U / .115
         s = self.U / .115
@@ -189,8 +189,8 @@ class Head:
             z = np.where(fr, brow, low + .10 * ease(np.abs(self.az(Q)), 110, 180)) + .035 * np.sin(np.arange(len(Q)) * 12.9898) * .8
             return self.eye[2] + z * self.U
         off = (.002 + rng.random(len(P)) ** .8 * np.where(fr, .010, .017)) * s
-        X = self.grow(P, N, L * (1 + .05 * rng.random(len(P))), 22, field, off, .5, .16, cut, rng)
-        return curves(name, self.posed(X), np.full(len(X), .000085), np.full(len(X), .00005), mat, col, f)
+        X = self.grow(P, N, L * (1 + .05 * rng.random(len(P))), 13, field, off, .5, .16, cut, rng)
+        return curves(name, self.posed(X), np.full(len(X), .00010), np.full(len(X), .00006), mat, col, f)
 
     def ponytail(self, n, mat, tie, col, f, seed=0, length=.30, brow=.20):
         """马尾辫：头发往后拢到一处用红头绳扎住，前头齐刘海"""
@@ -211,9 +211,9 @@ class Head:
             o /= np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-6)
             return o * ease(self.u(Q), .3, .8)[:, None] + self.g
         cut = lambda Q: self.eye[2] + (brow + .03 * np.sin(np.arange(len(Q)) * 12.9898)) * self.U
-        X1 = self.grow(P[fr], N[fr], np.full(fr.sum(), .115 * s), 18, bf, (.002 + rng.random(fr.sum()) * .008) * s, .5, .25, cut, rng)
+        X1 = self.grow(P[fr], N[fr], np.full(fr.sum(), .115 * s), 11, bf, (.002 + rng.random(fr.sum()) * .008) * s, .5, .25, cut, rng)
         B, BN = P[~fr], N[~fr]
-        k = 14
+        k = 10
         X2 = np.zeros((len(B), k, 3))
         off = (.0015 + rng.random(len(B)) * .005) * s
         jt = rng.normal(size=(len(B), 3)) * .003 * s
@@ -225,7 +225,7 @@ class Head:
             q2 = self.push(q2.copy(), off * min(1, t * 3) * (1 if j < k - 1 else 0))
             X2[:, j] = q2
         m = int(n * .55)
-        k = 20
+        k = 14
         X3 = np.zeros((m, k, 3))
         ang, rad = rng.random(m) * 2 * np.pi, np.sqrt(rng.random(m))
         e1 = np.array([1.0, 0, 0])
@@ -240,10 +240,10 @@ class Head:
             d = d * .78 + (self.g * 1.0 + ob * rad[:, None] * (.35 - .55 * t)) * .22
             d /= np.linalg.norm(d, axis=1, keepdims=True)
             x = x + d * (Lm / (k - 1))[:, None]
-            x = self.push(x, np.full(m, .006 * s)) if j < 12 else x
+            x = self.push(x, np.full(m, .006 * s)) if j < 8 else x
         X3 += (rng.normal(size=(m, 1, 3)) * .003 * np.linspace(0, 1, k)[None, :, None])
         for nm, X in (('刘海', X1), ('拢发', X2), ('马尾', X3)):
-            curves(nm, self.posed(X), np.full(len(X), .000085), np.full(len(X), .00005), mat, col, f)
+            curves(nm, self.posed(X), np.full(len(X), .00010), np.full(len(X), .00006), mat, col, f)
         T = np.linspace(0, 2 * np.pi * 5, 160)                         # 红头绳：绕五圈，再打个小结
         C = K + nn * ((T / T[-1] - .5) * .011 * s)[:, None] + (np.cos(T)[:, None] * e1 + np.sin(T)[:, None] * e2) * .0085 * s
         curves('红头绳', self.posed(C[None]), [.0016 * s], [.0016 * s], tie, col, f)

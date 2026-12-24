@@ -108,7 +108,7 @@ def paint(c, X, N, rng):
     return C * (.86 + .28 * rng.random((len(X), 1))), tag, fl, white, q
 
 
-def build(f, col, n=150000, cell=.0042):
+def build(f, col, n=95000, cell=.0046):
     rng = np.random.default_rng(11)
     c = clay()
     V, F = c.mesh(cell)
@@ -132,7 +132,7 @@ def build(f, col, n=150000, cell=.0042):
     keep = ~(hd & (np.linalg.norm(np.abs(P * [1, 0, 0]) + P * [0, 1, 1] - EYE, axis=1) < .0118)) & ~(q[:, 1] < -.150)
     fl = np.where((tag == 3)[:, None], fl, fl)
     j = np.nonzero(keep)[0]
-    fur('大黄的毛', P[j], N[j], fl[j], L[j] * (.7 + .6 * rng.random(len(j))), np.where(tag[j] == 3, .42, .20), beast.fur('大黄毛'), col, f, rng, C[j], np.where(np.isin(tag[j], (1, 4, 5)), .00010, .00014), droop=.4)
+    fur('大黄的毛', P[j], N[j], fl[j], L[j] * (.7 + .6 * rng.random(len(j))), np.where(tag[j] == 3, .42, .20), beast.fur('大黄毛'), col, f, rng, C[j], np.where(np.isin(tag[j], (1, 4, 5)), .00012, .00018), droop=.4, k=4)
     # 眼睛、鼻头、胡子、爪子尖
     t = np.radians(-PITCH)
     R = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)], [0, np.sin(t), np.cos(t)]])

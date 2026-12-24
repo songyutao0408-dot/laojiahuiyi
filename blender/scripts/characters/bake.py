@@ -28,7 +28,7 @@ def wardrobe(name, h):
         return {'裤子': (G.trousers(h, .93, .026, .16), dict(thick, goal=.16)), '衬衫': (G.top(h, .56, .07, .028, sleeve_ease=.022), dict(cot, goal=.03))}
     if name == 'girl':
         t = G.top(h, .24, -.135, .014, sleeve_ease=.034)
-        return {'裙身': (t, dict(cot, goal=.04)), '裙摆': (G.skirt(h, t, .60, 1.75), dict(mass=.14, tension=16, bending=.18, damping=5, goal=.06))}
+        return {'裙身': (t, dict(cot, goal=.04))}
     if name == 'boy6':
         return {'短裤': (G.trousers(h, .42, .028, .10), dict(thick, goal=.30)), '短袖': (G.top(h, .26, .06, .027, sleeve_ease=.024), cot)}
     return {'短裤': (G.trousers(h, .46, .028, .10), cot), '海魂衫': (G.top(h, .30, .07, .027, sleeve_ease=.024), cot)}
@@ -122,9 +122,62 @@ def bake(name):
         far = np.linalg.norm(P - w, axis=1)
         print(f'  {k}: {len(P)} 点，离骨架位置最远 {far.max():.3f} 平均 {far.mean():.3f}', flush=True)
         d.update({f'{k}_P': P, f'{k}_R': c.V.astype('float32'), f'{k}_F': c.F.astype('int32'), f'{k}_UV': c.uv.astype('float32'), f'{k}_part': c.part.astype('int8')})
-    np.savez_compressed(OUT / f'{name}.npz', names=np.array(list(W)), **d)
+    if name == 'girl':
+        d.update(lap(h, d))
+    np.savez_compressed(OUT / f'{name}.npz', names=np.array(list(W) + ['裙摆'] * (name == 'girl')), **d)
     print(f'{name} 模拟 {time.time() - t0:.0f}s', flush=True)
 
 
+def lap(h, d):
+    """坐着的裙摆：人不动，裙子从撑开的样子落到腿上、板凳上"""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    set_pose(h, 'girl')
+    c = G.lap_skirt(h, d['裙身_P'].astype(float), d['裙身_R'], d['裙身_F'])
+    BF = group('helper-tights')[0]
+    u, inv = np.unique(BF, return_inverse=True)
+
+    def solid(name, V, F, th=.0035):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(np.asarray(V).tolist(), [], np.asarray(F).tolist())
+        o = bpy.data.objects.new(name, me)
+        sc.collection.objects.link(o)
+        o.modifiers.new('碰撞', 'COLLISION')
+        o.collision.thickness_outer, o.collision.thickness_inner, o.collision.cloth_friction = th, .02, 14
+    solid('身体', h.skin()[u], inv.reshape(BF.shape))
+    x, y, z0, z1 = .17, .095, .0, .216                                          # 板凳
+    B = [(sx * x, sy * y, z) for z in (z0, z1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    solid('板凳', B, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    solid('地', [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [(0, 1, 2, 3)])
+    me = bpy.data.meshes.new('裙摆')
+    me.from_pydata(c.V.tolist(), [], c.F.tolist())
+    o = bpy.data.objects.new('裙摆', me)
+    sc.collection.objects.link(o)
+    g = o.vertex_groups.new(name='pin')
+    g.add(np.nonzero(c.pin > .5)[0].tolist(), 1.0, 'REPLACE')
+    q = o.modifiers.new('布', 'CLOTH')
+    s = q.settings
+    s.quality, s.mass, s.air_damping = 8, .15, 2.0
+    s.tension_stiffness = s.compression_stiffness = 18
+    s.shear_stiffness, s.bending_stiffness = 6, .25
+    s.tension_damping = s.compression_damping = s.shear_damping = 6
+    s.vertex_group_mass = 'pin'
+    q.collision_settings.collision_quality, q.collision_settings.distance_min = 4, .003
+    sc.frame_start, sc.frame_end = 1, 55
+    q.point_cache.frame_start, q.point_cache.frame_end = 1, 55
+    for f in range(1, 56):
+        sc.frame_set(f)
+    m = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    P = np.zeros(len(m.vertices) * 3, 'float32')
+    m.vertices.foreach_get('co', P)
+    return {'裙摆_P': P.reshape(-1, 3), '裙摆_R': c.V.astype('float32'), '裙摆_F': c.F.astype('int32'), '裙摆_UV': c.uv.astype('float32'), '裙摆_part': c.part.astype('int8')}
+
+
+if sys.argv[1:] == ['裙摆']:                                                    # 只重算裙摆
+    d = dict(np.load(OUT / 'girl.npz'))
+    d.update(lap(cast.person('girl'), d))
+    d['names'] = np.array(['裙身', '裙摆'])
+    np.savez_compressed(OUT / 'girl.npz', **d)
+    sys.exit()
 for n in sys.argv[1:]:
     bake(n)

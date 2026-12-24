@@ -40,7 +40,7 @@ def sock(h, col, f, mat, top=.10):
     for s in 'LR':
         fr = dress.foot_frame(h, s)
         q = (V - fr['o']) @ fr['M']
-        k &= ~((q[:, 0] > fr['L'] * .50) & (np.abs(q[:, 1]) < .12))
+        k &= ~((q[:, 0] > fr['L'] * .63) & (np.abs(q[:, 1]) < .12))
     F = F[k[F].all(1)]
     u, inv = np.unique(F, return_inverse=True)
     G = inv.reshape(F.shape)
@@ -49,7 +49,7 @@ def sock(h, col, f, mat, top=.10):
     Q = h.skin(P, z['W_i'][u], z['W_w'][u])
     o = put('袜子', mesh('袜子', Q, G, np.stack([np.arctan2(P[:, 1], P[:, 0]) * .04, P[:, 2]], -1)), mat, col, f)
     s = o.modifiers.new('细分', 'SUBSURF')
-    s.levels = s.render_levels = 2
+    s.levels = s.render_levels = 1
 
 
 def check(a, b, c, s=.0085):
@@ -104,15 +104,36 @@ def stripes(a, b, s=.024, duty=.5):
     return p
 
 
-def hems(d, k, mat, col, f, w=.02, t=.0032, which=None, into=.96, off=.0004):
+def limb_axis(h, x, z):
+    """这圈布边套在哪段胳膊、腿上：返回那段骨头朝外的方向（站直时的位置 x、z）"""
+    s = 'L' if x > 0 else 'R'
+    best = None
+    for a, b in (('upperarm01', 'lowerarm01'), ('lowerarm01', 'wrist'), ('upperleg01', 'lowerleg01'), ('lowerleg01', 'foot')):
+        A, B = h.j(f'{a}.{s}'), h.j(f'{b}.{s}')
+        t = np.clip(((x - A[0]) * (B[0] - A[0]) + (z - A[2]) * (B[2] - A[2])) / ((B[0] - A[0]) ** 2 + (B[2] - A[2]) ** 2), 0, 1)
+        e = np.hypot(x - A[0] - t * (B[0] - A[0]), z - A[2] - t * (B[2] - A[2]))
+        if best is None or e < best[0]:
+            best = (e, unit(h.at(f'{b}.{s}') - h.at(f'{a}.{s}')))
+    return best[1]
+
+
+def cuff(name, h, d, k, l, w, t, mat, col, f, **kw):
+    x, _, z = d[f'{k}_R'][l].mean(0)
+    dress.band(name, d[f'{k}_P'].astype(float), d[f'{k}_F'], l, w, t, mat, col, f, axis=limb_axis(h, x, z), **kw)
+
+
+def hems(h, d, k, mat, col, f, w=.02, t=.0032, which=None, into=.96, off=.0004):
     """布边窝一道边"""
     for i, l in enumerate(loop_at(d, k)):
         if which is None or i in which:
-            dress.band('布边', d[f'{k}_P'].astype(float), d[f'{k}_F'], l, w, t, mat, col, f, into=into, off=off)
+            if abs(d[f'{k}_R'][l, 0].mean()) > .04:
+                cuff('布边', h, d, k, l, w, t, mat, col, f, into=into, off=off, sm=25)
+            else:
+                dress.band('布边', d[f'{k}_P'].astype(float), d[f'{k}_F'], l, w, t, mat, col, f, into=into, off=off, sm=14)
 
 
 def father(h, body, d, col, f):
-    shirt = M.fabric('淡紫灰衬衫', lin(178, 172, 190), worn=.12)
+    shirt = M.fabric('淡紫灰衬衫', lin(160, 153, 175), worn=.12)
     pants = M.fabric('黑运动裤', lin(20, 20, 24), sheen=.18, rough=.75, worn=.07)
     knit = M.fabric('藏青格子毛背心', lin(34, 42, 66), plaid(lin(30, 38, 62), lin(104, 114, 138), lin(120, 44, 48)), sheen=.35, rough=.95, thick=.005, knit=True, worn=.1)
     rib = M.fabric('藏青罗纹', lin(28, 34, 54), sheen=.35, rough=.95, thick=.008, knit=True, worn=.1)
@@ -121,12 +142,12 @@ def father(h, body, d, col, f):
     garment('father', d, '衬衫', shirt, col, f)
     lo = loop_at(d, '裤子')
     for l in lo[:2]:
-        dress.band('裤脚', d['裤子_P'].astype(float), d['裤子_F'], l, .030, .006, pants, col, f, into=.7)
+        cuff('裤脚', h, d, '裤子', l, .030, .006, pants, col, f, into=.7, sm=30)
     L = loop_at(d, '衬衫')
     R = d['衬衫_R']
     for l in L:
         if abs(R[l, 0].mean()) > .15:
-            dress.band('袖口', d['衬衫_P'].astype(float), d['衬衫_F'], l, .055, .0045, shirt, col, f, into=.55, sm=8)
+            cuff('袖口', h, d, '衬衫', l, .055, .0045, shirt, col, f, into=.55, sm=40, off=.001)
     fit = dress.Fit(d, '衬衫')
     zn = h.j('neck01')[2]
     dress.strip('衬衫门襟', fit, 0, zn - .24, zn - .018, .032, .0022, shirt, col, f)
@@ -147,7 +168,7 @@ def father(h, body, d, col, f):
         dress.shoe(h, s, 'sneaker', (M.fabric('黑运动鞋面', lin(24, 24, 27), sheen=.2, rough=.6, worn=.35), M.plain('运动鞋底', lin(58, 57, 56), .7, dust=.5), M.plain('黑鞋带', lin(30, 30, 32), .85)), col, f)
     hd = Head(h)
     hm = M.hair('黑头发_父亲', DARK, .34, grey=.07)
-    hd.short(46000, LINE['father'], .050, .016, hm, col, f, back=1, rise=.42, seed=1)
+    hd.short(32000, LINE['father'], .050, .016, hm, col, f, back=1, rise=.42, seed=1)
     hd.brows(hm, col, f, n=560, thick=1.35, dens=1.1, length=.010, lift=-.0015, arch=.25)
     hd.lashes(hm, col, f, 50, .8)
     hd.stubble(M.hair('胡茬', (.03, .027, .025), .5, grey=.5), col, f)
@@ -159,13 +180,13 @@ def mother(h, body, d, col, f):
     white = M.plain('白扣子', lin(222, 218, 210), .25)
     garment('mother', d, '裤子', pants, col, f, .002)
     garment('mother', d, '衬衫', shirt, col, f)
-    hems(d, '裤子', pants, col, f, .024, which=(0, 1))
+    hems(h, d, '裤子', pants, col, f, .024, which=(0, 1))
     R = d['衬衫_R']
     for l in loop_at(d, '衬衫'):
         if abs(R[l, 0].mean()) > .1:                                         # 袖子挽了三道
             for i in range(3):
-                dress.band('挽袖', d['衬衫_P'].astype(float), d['衬衫_F'], l, .042 - i * .004, .0055, shirt, col, f, into=.92 + i * .1, sm=8 + i * 5, off=.0025 + i * .0032)
-    hems(d, '衬衫', shirt, col, f, .018, which=(0,))
+                cuff('挽袖', h, d, '衬衫', l, .040 - i * .005, .0048, shirt, col, f, into=.90 + i * .10, sm=60 + i * 20, off=.0015 + i * .0030)
+    hems(h, d, '衬衫', shirt, col, f, .018, which=(0,))
     fit = dress.Fit(d, '衬衫')
     zn, zl = h.j('neck01')[2], h.j('upperleg01.L')[2] - .05
     dress.strip('门襟', fit, 0, zl, zn - .016, .028, .002, shirt, col, f)
@@ -176,7 +197,7 @@ def mother(h, body, d, col, f):
         dress.shoe(h, s, 'cloth', (M.fabric('黑布鞋面', lin(20, 20, 23), sheen=.4, worn=.4), M.plain('白布鞋底', lin(176, 166, 146), .9, dust=.55), M.plain('黑滚边', lin(15, 15, 17), .8)), col, f)
     hd = Head(h)
     hm = M.hair('黑头发_母亲', DARK, .30, grey=.02)
-    hd.bob(42000, hm, col, f, seed=2)
+    hd.bob(30000, hm, col, f, seed=2)
     hd.brows(hm, col, f, n=380, thick=.72, length=.007)
     hd.lashes(hm, col, f, 70, 1)
 
@@ -188,18 +209,18 @@ def girl(h, body, d, col, f):
     garment('girl', d, '裙摆', dress_m, col, f)
     lo = loop_at(d, '裙身')
     dress.band('裙腰', d['裙身_P'].astype(float), d['裙身_F'], lo[0], .020, .004, dress_m, col, f, into=.5, sm=10)
-    hems(d, '裙摆', dress_m, col, f, .018, which=(0,))
+    hems(h, d, '裙摆', dress_m, col, f, .018, which=(0,))
     R = d['裙身_R']
     for l in lo[1:]:
         if abs(R[l, 0].mean()) > .08:
-            dress.band('泡泡袖口', d['裙身_P'].astype(float), d['裙身_F'], l, .014, .005, white, col, f, into=.5, sm=8)
+            cuff('泡泡袖口', h, d, '裙身', l, .014, .005, white, col, f, into=.5, sm=40)
     dress.collar('小圆领', h, d, '裙身', white, col, f, stand=.012, fall=.046, tip=.008, gap=.004, spread=.030, round_=True)
     sock(h, col, f, M.fabric('白袜子', lin(224, 220, 210), knit=True, worn=.25), .12)
     for s in 'LR':
         dress.shoe(h, s, 'strap', (M.fabric('黑布鞋面', lin(20, 20, 23), sheen=.4, worn=.4), M.plain('白布鞋底', lin(176, 166, 146), .9, dust=.55), M.plain('黑滚边', lin(15, 15, 17), .8)), col, f)
     hd = Head(h)
     hm = M.hair('黑头发_女孩', DARK, .28)
-    hd.ponytail(38000, hm, M.plain('红头绳', lin(190, 26, 30), .75), col, f, seed=3)
+    hd.ponytail(28000, hm, M.plain('红头绳', lin(190, 26, 30), .75), col, f, seed=3)
     hd.brows(hm, col, f, n=300, thick=.7, length=.0065)
     hd.lashes(hm, col, f, 70, 1)
 
@@ -215,14 +236,18 @@ def boy6(h, body, d, col, f):
     white = M.fabric('白包边', lin(224, 216, 204), worn=.15)
     garment('boy6', d, '短裤', navy, col, f)
     garment('boy6', d, '短袖', red, col, f)
-    hems(d, '短裤', navy, col, f, .022, which=(0, 1))
+    hems(h, d, '短裤', navy, col, f, .022, which=(0, 1))
     for i, l in enumerate(loop_at(d, '短袖')):
-        dress.band('包边', d['短袖_P'].astype(float), d['短袖_F'], l, .014 if i else .018, .0036, white if i else red, col, f, into=.7, sm=8)
+        kw = dict(into=.7, sm=30)
+        if abs(d['短袖_R'][l, 0].mean()) > .06:
+            cuff('包边', h, d, '短袖', l, .014, .0036, white if i else red, col, f, **kw)
+        else:
+            dress.band('包边', d['短袖_P'].astype(float), d['短袖_F'], l, .014 if i else .018, .0036, white if i else red, col, f, **kw)
     for s in 'LR':
         dress.shoe(h, s, 'sandal', (M.plain('棕塑料凉鞋', lin(112, 62, 34), .42), M.plain('棕凉鞋底', lin(96, 54, 32), .6, dust=.4), None), col, f)
     hd = Head(h)
     hm = M.hair('黑头发_小弟', DARK, .30)
-    hd.short(40000, KID, .034, .013, hm, col, f, back=-1, rise=.42, seed=4)
+    hd.short(26000, KID, .034, .013, hm, col, f, back=-1, rise=.42, seed=4)
     hd.brows(hm, col, f, n=300, thick=.8, length=.0065)
     hd.lashes(hm, col, f, 60, .9)
 
@@ -232,13 +257,17 @@ def boy8(h, body, d, col, f):
     green, navy = M.fabric('深绿短裤', lin(44, 68, 50), worn=.3), M.fabric('蓝包边', lin(34, 50, 96), worn=.2)
     garment('boy8', d, '短裤', green, col, f)
     garment('boy8', d, '海魂衫', sea, col, f)
-    hems(d, '短裤', green, col, f, .022, which=(0, 1))
+    hems(h, d, '短裤', green, col, f, .022, which=(0, 1))
     for i, l in enumerate(loop_at(d, '海魂衫')):
-        dress.band('包边', d['海魂衫_P'].astype(float), d['海魂衫_F'], l, .014 if i else .018, .0036, navy, col, f, into=.7, sm=8)
+        kw = dict(into=.7, sm=30)
+        if abs(d['海魂衫_R'][l, 0].mean()) > .06:
+            cuff('包边', h, d, '海魂衫', l, .014, .0036, navy, col, f, **kw)
+        else:
+            dress.band('包边', d['海魂衫_P'].astype(float), d['海魂衫_F'], l, .014 if i else .018, .0036, navy, col, f, **kw)
     for s in 'LR':
         dress.shoe(h, s, 'cloth', (M.fabric('黑布鞋面', lin(20, 20, 23), sheen=.4, worn=.4), M.plain('白布鞋底', lin(176, 166, 146), .9, dust=.55), M.plain('黑滚边', lin(15, 15, 17), .8)), col, f)
     hd = Head(h)
     hm = M.hair('黑头发_大哥', DARK, .32)
-    hd.short(40000, KID, .028, .010, hm, col, f, back=-1, rise=.55, seed=5)
+    hd.short(26000, KID, .028, .010, hm, col, f, back=-1, rise=.55, seed=5)
     hd.brows(hm, col, f, n=320, thick=.9, length=.007)
     hd.lashes(hm, col, f, 60, .9)

@@ -84,9 +84,7 @@ def build(f, col, pose='eat', seed=0, n=26000):
     me = mesh('黑猪', V, F)
     me.color_attributes.new('皮色', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[C, np.ones(len(V))].astype('float32').ravel())
     skin = beast.hide('猪皮', rough=.62, bump=.0022, scale=120, mud=.8, spec=.35)
-    o = put('黑猪', me, skin, col, f)
-    q = o.modifiers.new('细分', 'SUBSURF')
-    q.levels = q.render_levels = 1
+    put('黑猪', me, skin, col, f)
     P, _ = sample(V, F, n, rng, lambda X: np.where(X[:, 2] > .3 if not lie else X[:, 2] > .16, 1.0, .55))
     N = c.grad(P)
     i, _, _ = c.owner(P)

@@ -32,6 +32,8 @@ SHOTS = {
     'backyard': ((-1.9, 1.45, 3.5), (.4, .95, 7.0), 25, (1920, 1280), 8),
     'impatiens': ((4.75, .85, -2.2), (5.3, .42, -3.7), 48, (1200, 1500), 4),
     'yard_east': ((-3.4, 1.55, .55), (3.4, 1.2, -1.9), 24, (1920, 1280), 0),
+    'smoke': ((1.2, 1.5, 4.6), (-5.2, 3.4, -1.2), 26, (1600, 1200), 0),
+    'night_house': ((1.4, 1.45, 3.9), (-2.4, 1.55, -4.0), 24, (1920, 1280), 0),
     'father': ((-1.75, 1.35, 2.15), (-1.28, .95, -.28), 50, (1200, 1500), 4),
     'mother': ((1.55, 1.05, 1.35), (.33, .48, -.05), 45, (1600, 1200), 5.6),
     'girl': ((-4.75, 1.35, .55), (-5.75, .62, -.95), 32, (1600, 1200), 5.6, 4.0),
@@ -77,7 +79,7 @@ def build(parts, light='dusk'):
     from scenery import outside
     from trees import jujube, paulownia, pomegranate
     from yard import water_vat, well
-    from lighting import dusk
+    from lighting import dusk, times
     from vehicles import bicycle, tricycle
     jobs = {
         'house': north_house.build, 'west': west.build, 'east': east.build, 'hearth': hearth.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
@@ -92,7 +94,12 @@ def build(parts, light='dusk'):
         t = time.time()
         jobs[p]()
         print(f'  {p} {time.time() - t:.0f}s', flush=True)
-    dusk.morning() if light == 'morning' else dusk.build()
+    times.build(light)
+    import ctypes
+    import gc
+    bpy.data.orphans_purge()
+    gc.collect()
+    ctypes.CDLL('libc.so.6').malloc_trim(0)                                     # 建模用过的内存还回去，留给渲染
     dusk.portals()
 
 
@@ -132,7 +139,7 @@ def main():
     ap.add_argument('--samples', type=int, default=64)
     ap.add_argument('--scale', type=int, default=50)
     ap.add_argument('--out', default='renders/draft')
-    ap.add_argument('--light', default='dusk', help='dusk 傍晚 / morning 早晨')
+    ap.add_argument('--light', default='dusk', help='dawn 清晨 / morning 早晨 / noon 正午 / dusk 傍晚 / night 夜里')
     ap.add_argument('--save')
     ap.add_argument('--threads', type=int, default=0)
     a = ap.parse_args(argv)

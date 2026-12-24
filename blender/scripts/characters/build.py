@@ -21,7 +21,7 @@ def bare(sleeve, leg):
     V, B = z['V'], z['B']
     lead = z['W_i'][np.arange(len(V)), z['W_w'].argmax(1)]
     H = np.array([V[i].mean(0) if len(i) else np.zeros(3) for i in z['head']])
-    ok = np.zeros(len(V), bool)
+    ok = (V[:, 1] > H[B['neck01']][1] - 1.0) & (np.abs(V[:, 0]) < 1.05)                # 领口里露出来的锁骨一带
     for i, n in enumerate(map(str, z['bones'])):
         m = lead == i
         if n.startswith(('head', 'neck', 'jaw', 'eye', 'oris', 'orbic', 'ocul', 'levat', 'special', 'tempor', 'risor', 'tongue', 'finger', 'metac', 'wrist', 'toe', 'foot')):
@@ -42,7 +42,7 @@ def shod(h, name):
         for s in 'LR':
             fr = foot_frame(h, s)
             q = (h.V - fr['o']) @ fr['M']
-            ok &= ~((q[:, 0] > fr['L'] * .46) & (q[:, 2] < .10) & (q[:, 2] > -.05) & (np.abs(q[:, 1]) < .12))
+            ok &= ~((q[:, 0] > fr['L'] * (.50 if name == 'father' else .63)) & (q[:, 2] < .10) & (q[:, 2] > -.05) & (np.abs(q[:, 1]) < .12))
     if name == 'father':
         lead = z['W_i'][np.arange(len(h.V)), z['W_w'].argmax(1)]
         ok &= ~np.isin(lead, [i for n, i in z['B'].items() if n.startswith(('finger2', 'finger3', 'finger4', 'finger5')) and n.endswith('.L')])
@@ -80,11 +80,12 @@ def eyes(h, V, col, f, name):
 
 
 
+FINE = int(__import__('os').environ.get('FINE', 0))                              # 1：近景用，衣服、皮肤再细分一次（多占两三 GB 内存）
 ASSETS = __import__('pathlib').Path(__file__).resolve().parents[2] / 'assets' / 'people'
 COVER = {'father': (.95, .95), 'mother': (.52, .90), 'girl': (.28, .40), 'boy6': (.28, .40), 'boy8': (.28, .42)}      # 袖子、裤腿盖到哪
 
 
-def garment(name, d, k, mat, col, f, thick=.0016, levels=1, height=None):
+def garment(name, d, k, mat, col, f, thick=.0016, levels=FINE, height=None):
     """读一件模拟好的衣服；uv 接缝处按面展开"""
     P, F, uv = d[f'{k}_P'], d[f'{k}_F'], d[f'{k}_UV']
     me = mesh(f'{name}{k}', P, F)
@@ -122,7 +123,7 @@ def person(name, f, col):
     Head(h).scalp(me, rest, wear.LINE[name])
     o = put('身体', me, people.skin('皮肤' + name, **SKIN[name]), col, f)
     s = o.modifiers.new('细分', 'SUBSURF')
-    s.levels = s.render_levels = 2
+    s.levels = s.render_levels = 1 + FINE
     eyes(h, V, col, f, name)
     getattr(wear, name)(h, o, np.load(ASSETS / f'{name}.npz'), col, f)
     return h

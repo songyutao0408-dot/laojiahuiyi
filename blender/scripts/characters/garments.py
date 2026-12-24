@@ -204,51 +204,42 @@ def trousers(h, length=.97, ease_=.026, waist=.115, cuff=.0, taper=0.0):
     return c
 
 
-def skirt(h, c, length=.42, full=1.75, z=None):
-    """从上衣下摆那一圈往下接的裙子（打褶的筒）"""
-    L = max(loops(c.F), key=lambda l: len(l) * (c.V[l, 2].mean() < h.j('spine03')[2] + .1))
-    L = min(loops(c.F), key=lambda l: c.V[l, 2].mean())
-    P = c.V[L]
-    a = np.unwrap(np.arctan2(P[:, 0], -P[:, 1]))
-    if a[-1] < a[0]:
-        L, P, a = L[::-1], P[::-1], a[::-1]
-    n, k = 330, 46
-    t = np.linspace(0, 1, n, endpoint=False)
-    q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[P, P[:1]], axis=0), axis=1))]
-    per = q[-1]
-    ring = np.stack([np.interp(t * per, q, np.r_[P[:, i], P[0, i]]) for i in range(3)], -1)
-    i0 = np.searchsorted(q, t * per, side='right') - 1
-    src = L[np.clip(i0, 0, len(L) - 1)]
-    c0 = ring.mean(0)
-    d = ring - c0
-    d[:, 2] = 0
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
+def lap_skirt(h, P, R, F, length=.47):
+    """坐着时的裙子：从腰上那一圈撑开，罩在大腿上头，过了膝盖往下垂，再交给布料模拟落下来。
+    P / R / F：上衣模拟好的点、站直时的点、面"""
+    L = min((l for l in loops(F) if len(l) > 40 and abs(R[l, 0].mean()) < .05), key=lambda l: R[l, 2].mean())
+    ring = P[L]
+    c = ring.mean(0)
+    a = np.arctan2(ring[:, 0] - c[0], -(ring[:, 1] - c[1]))
+    o = np.argsort(a)
+    n, k = 360, 60
+    th = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    W = np.stack([np.interp(th, a[o], ring[o, i], period=2 * np.pi) for i in range(3)], -1)
+    for _ in range(6):
+        W = .5 * W + .25 * (np.roll(W, 1, 0) + np.roll(W, -1, 0))
+    kn = (h.at('lowerleg01.L') + h.at('lowerleg01.R')) / 2
+    hx = abs(h.at('lowerleg01.L')[0]) + .085
+    y0, y1 = kn[1] - .085, h.at('upperleg01.L')[1] + .150                        # 前头过膝盖，后头过屁股
+    cy, ry = (y0 + y1) / 2, (y1 - y0) / 2
+    E = np.stack([np.sign(np.sin(th)) * np.abs(np.sin(th)) ** .75 * max(hx, .165), cy - np.sign(np.cos(th)) * np.abs(np.cos(th)) ** .75 * ry], -1)
+    top = max(kn[2] + .078, h.at('upperleg01.L')[2] + .085)
     V, uv = [], []
-    for j in range(k):
-        v = j / (k - 1)
-        r = (full - 1) * per / (2 * np.pi) * v ** .8 + .004
-        pl = .010 * np.sin(t * 2 * np.pi * 30) * ease(v, 0, .12)
-        V.append(ring + d * (r + pl)[:, None] - [0, 0, length * v])
-        uv.append(np.stack([t * per * full, np.full(n, 5 - length * v)], -1))
-    V, uv = np.stack(V, 1).reshape(-1, 3), np.stack(uv, 1).reshape(-1, 2)
+    s = np.linspace(0, length, k)
+    for i in range(n):
+        d = E[i] - W[i, :2]
+        D = np.linalg.norm(d)
+        q0, q1 = W[i], np.array([*E[i], top + .010])
+        l1 = np.linalg.norm(q1 - q0)
+        x = np.where((s < l1)[:, None], q0 + (q1 - q0) * (s / l1)[:, None], q1 + np.array([0, 0, -1.0]) * (s - l1)[:, None])
+        x[:, :2] += (d / max(D, 1e-6)) * (.013 * np.sin(i * 2 * np.pi * 34 / n) * ease(s, .01, .10))[:, None] + (d / max(D, 1e-6)) * (.10 * np.maximum(s - l1, 0))[:, None]
+        V.append(x)
+        uv.append(np.stack([np.full(k, i / n * 1.9), 5 - s], -1))
+    V, uv = np.concatenate(V), np.concatenate(uv)
+    V[:, 2] = np.maximum(V[:, 2], .02)
     i, j = np.meshgrid(np.arange(n), np.arange(k - 1), indexing='ij')
     f = lambda a_, b_: (a_ % n) * k + b_
-    F = np.stack([f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j)], -1).reshape(-1, 4)
-    # 骨架权重：腰上跟身子，往下慢慢跟着大腿走（中间左右各一半）
-    z = data()
-    nb = len(z['bones'])
-    W = np.zeros((len(V), nb))
-    wi, ww = np.repeat(c.Wi[src], k, 0), np.repeat(c.Ww[src], k, 0)
-    for q in range(4):
-        W[np.arange(len(V)), wi[:, q]] += ww[:, q]
-    v = np.tile(np.linspace(0, 1, k), n)
-    leg = ease(v, .08, .55) * .92
-    lft = ease(V[:, 0], -.09, .09)
-    W *= (1 - leg)[:, None]
-    W[:, z['B']['upperleg02.L']] += leg * lft
-    W[:, z['B']['upperleg02.R']] += leg * (1 - lft)
-    Wi = np.argsort(-W, 1)[:, :6]
-    Ww = np.take_along_axis(W, Wi, 1)
-    s = Cloth(V, F, Wi, Ww / Ww.sum(1, keepdims=True), uv, np.zeros(len(V), int))
-    s.pin = np.tile((np.arange(k) < 2).astype(float), n)
-    return s
+    G = np.stack([f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j)], -1).reshape(-1, 4)
+    z = np.zeros((len(V), 1), int)
+    q = Cloth(V, G, z, np.ones((len(V), 1)), uv, np.zeros(len(V), int))
+    q.pin = np.tile((np.arange(k) < 2).astype(float), n)
+    return q

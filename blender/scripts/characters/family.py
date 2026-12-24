@@ -19,13 +19,25 @@ def fbm(*a):
     return .5 + .5 * util.fbm(*a)
 
 
+GROUND = ('院子地面', '黄土', '地面', '猪圈烂泥', '土墙')
+
+
 def drop(x, z, top=.6, floor=0.0):
-    """从上往下找地面（墙头）的高度"""
-    sc = bpy.context.scene
-    dg = bpy.context.evaluated_depsgraph_get()
-    p = yard(x, top, z)
-    hit, q, *_ = sc.ray_cast(dg, p, (0, 0, -1), distance=top + .5)
-    return q[2] if hit else floor
+    """这个位置的地面（墙头）有多高：直接查地面网格的点，不去算整个场景（省内存）"""
+    p = np.array(yard(x, 0, z)[:2])
+    best = None
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or len(o.data.vertices) < 3000 or not o.name.startswith(GROUND):
+            continue
+        V = np.zeros(len(o.data.vertices) * 3, 'float32')
+        o.data.vertices.foreach_get('co', V)
+        V = V.reshape(-1, 3) + np.array(o.location)
+        d = np.hypot(*(V[:, :2] - p).T)
+        k = (d < .06) & (V[:, 2] < top)
+        if k.any():
+            h = np.percentile(V[k, 2], 70)
+            best = h if best is None else max(best, h)
+    return floor if best is None else float(best)
 
 
 def place(name, col, x, z, rot, top=.6, floor=0.0, y=None):
@@ -34,7 +46,7 @@ def place(name, col, x, z, rot, top=.6, floor=0.0, y=None):
 
 
 def people():
-    from characters import build, cast
+    from characters import build, human
     C = LAYOUT['CHARACTERS']
     col = collection('一家人')
     F = {}
@@ -43,7 +55,7 @@ def people():
         F[n] = place(n, col, x, z, r)
         build.person(n, F[n], col)
     g = C['girl']
-    F['girl'] = place('girl', col, g['x'], g['z'], g['rot'], .15)
+    F['girl'] = place('girl', col, g['x'], g['z'], g['rot'], y=LAYOUT['KITCHEN']['floor'])
     h = build.person('girl', F['girl'], col)
     firewood(h, F['girl'], col)
     s, a = seat()
@@ -57,6 +69,7 @@ def people():
     from rooms.kitchen import stool
     stool(col, F['mother'], 0, .03, 4)
     washing(col, F['mother'])
+    human.data.cache_clear()
 
 
 def seat():
@@ -143,16 +156,16 @@ def washing(col, f):
     put('洗衣水', mesh('洗衣水', np.dstack([X, z]), grid_faces(n, m, flip=True)), w.m, col, f, (0, y0, zw))
     # 肥皂沫：一堆小泡，贴着盆边、衣服边
     rng = np.random.default_rng(5)
-    a, t = np.meshgrid(np.linspace(0, 2 * np.pi, 9)[:-1], np.linspace(0, np.pi / 2, 5), indexing='ij')
-    ball = (np.stack([np.cos(a) * np.cos(t), np.sin(a) * np.cos(t), np.sin(t)], -1), grid_faces(8, 5, True))
-    k = 15000
+    a, t = np.meshgrid(np.linspace(0, 2 * np.pi, 7)[:-1], np.linspace(0, np.pi / 2, 4), indexing='ij')
+    ball = (np.stack([np.cos(a) * np.cos(t), np.sin(a) * np.cos(t), np.sin(t)], -1), grid_faces(6, 4, True))
+    k = 110000
     a, r = rng.random(k) * 2 * np.pi, rw * np.sqrt(rng.random(k))
     p = np.stack([r * np.cos(a), r * np.sin(a)], -1)
     dens = fbm(np.c_[p * 9, np.zeros(k)], 1, 4, 3) + .28 * (r / rw) ** 6 + .25 * np.exp(-((p[:, 1] - .16) / .07) ** 2 - (p[:, 0] / .19) ** 2)
     ok = dens > .60
     p, dens = p[ok], dens[ok]
-    s = .0016 + .0055 * rng.random(len(p)) ** 3
-    hh = np.clip((dens - .60) * .16, 0, .026) * rng.random(len(p)) ** .6
+    s = .0010 + .0021 * rng.random(len(p)) ** 3
+    hh = np.clip((dens - .60) * .15, 0, .020) * rng.random(len(p)) ** .6
     fm = lib.M('肥皂沫')
     fm.done(fm.bsdf(lin(236, 236, 232), .25, None, **{'Subsurface_Weight': .6, 'Subsurface_Radius': (.01, .01, .01), 'Coat_Weight': .6, 'Coat_Roughness': .05}))
     put('肥皂沫', scatter('肥皂沫', ball, np.c_[p, hh], None, s), fm.m, col, f, (0, y0, zw + .001))

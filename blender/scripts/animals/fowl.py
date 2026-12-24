@@ -174,7 +174,7 @@ def rooster(f, col):
     legs(.042, (.015, .200), (.030, .125), (.008, .012), .0068, .050, skin_mat('鸡腿皮', (206, 160, 60), .5, 330, .0016, .1), beast.nose('鸡爪料', (120, 96, 60), .1), col, f, True)
 
 
-def chick(f, col, peck=False, striped=False, seed=0, n=9000):
+def chick(f, col, peck=False, striped=False, seed=0, n=5500):
     rng = np.random.default_rng(seed + 40)
     c = Clay(.012)
     if peck:
@@ -209,7 +209,7 @@ def chick(f, col, peck=False, striped=False, seed=0, n=9000):
     k = np.linalg.norm(P - hd - aim * .017, axis=1) > .0065
     P, N = P[k], N[k]
     hdm = np.linalg.norm(P - hd, axis=1) < .018
-    fur('小鸡绒毛', P, N, np.tile([0, 1.0, -.5], (len(P), 1)), np.where(hdm, .0052, .0085) * (.7 + .6 * rng.random(len(P))), .55, beast.fur('绒毛', .55, .05), col, f, rng, paint(P), .000085, droop=.12, mess=.5)
+    fur('小鸡绒毛', P, N, np.tile([0, 1.0, -.5], (len(P), 1)), np.where(hdm, .0052, .0085) * (.7 + .6 * rng.random(len(P))), .55, beast.fur('绒毛', .55, .05), col, f, rng, paint(P), .00011, droop=.12, mess=.5, k=3)
     s_ = np.cross(aim, [1.0, 0, 0])
     o = hd + aim * .0140
     pts = lambda *q: np.stack([o + aim * a + s_ * -bb for a, bb in q])
