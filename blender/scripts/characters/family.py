@@ -154,21 +154,39 @@ def washing(col, f):
     c = w.mix(w.step(w.noise(q, 6, 5, .6), .35, .7), lin(150, 150, 142), lin(186, 186, 178))
     w.done(w.bsdf(c, .12, w.bump(w.noise(q, 20, 3), .0015), **{'Coat_Weight': .8, 'Coat_Roughness': .03, 'Subsurface_Weight': .3}))
     put('洗衣水', mesh('洗衣水', np.dstack([X, z]), grid_faces(n, m, flip=True)), w.m, col, f, (0, y0, zw))
-    # 肥皂沫：一堆小泡，贴着盆边、衣服边
+    # 肥皂沫：一片软软的沫子（细泡做在材质里），边上和顶上浮着些透亮的大泡
     rng = np.random.default_rng(5)
-    a, t = np.meshgrid(np.linspace(0, 2 * np.pi, 7)[:-1], np.linspace(0, np.pi / 2, 4), indexing='ij')
-    ball = (np.stack([np.cos(a) * np.cos(t), np.sin(a) * np.cos(t), np.sin(t)], -1), grid_faces(6, 4, True))
-    k = 110000
-    a, r = rng.random(k) * 2 * np.pi, rw * np.sqrt(rng.random(k))
-    p = np.stack([r * np.cos(a), r * np.sin(a)], -1)
-    dens = fbm(np.c_[p * 9, np.zeros(k)], 1, 4, 3) + .28 * (r / rw) ** 6 + .25 * np.exp(-((p[:, 1] - .16) / .07) ** 2 - (p[:, 0] / .19) ** 2)
-    ok = dens > .60
-    p, dens = p[ok], dens[ok]
-    s = .0010 + .0021 * rng.random(len(p)) ** 3
-    hh = np.clip((dens - .60) * .15, 0, .020) * rng.random(len(p)) ** .6
+    rf = .279
+
+    def foam(p):
+        d = fbm(np.c_[p * 9, np.zeros(len(p))], 1, 4, 3) + .22 * (np.hypot(*p.T) / rf) ** 6 + .25 * np.exp(-((p[:, 1] - .16) / .07) ** 2 - (p[:, 0] / .19) ** 2)
+        e = np.clip((d - .58) / .20, 0, 1)
+        return np.sqrt(e) * .010 + np.clip(d - .62, 0, 1) * .045 + .0016 * fbm(np.c_[p * 90, np.zeros(len(p))], 1, 3, 6) * (e > 0)
+    n, m = 230, 620
+    T, A = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 2 * np.pi, m), indexing='ij')
+    X = np.stack([T * rf * np.cos(A), T * rf * np.sin(A)], -1)
+    H = foam(X.reshape(-1, 2)).reshape(n, m)
+    F = grid_faces(n, m, flip=True)
+    F = F[(H.ravel()[F] > .0012).any(1)]
+    u, inv = np.unique(F, return_inverse=True)
     fm = lib.M('肥皂沫')
-    fm.done(fm.bsdf(lin(236, 236, 232), .25, None, **{'Subsurface_Weight': .6, 'Subsurface_Radius': (.01, .01, .01), 'Coat_Weight': .6, 'Coat_Roughness': .05}))
-    put('肥皂沫', scatter('肥皂沫', ball, np.c_[p, hh], None, s), fm.m, col, f, (0, y0, zw + .001))
+    q = fm.obj()
+    vo = lambda k: fm.n('ShaderNodeTexVoronoi', {'Vector': q, 'Scale': k}).outputs['Distance']
+    b = fm.bump(fm.math('MULTIPLY', vo(240.0), -1), .0030, .9)
+    b = fm.bump(fm.math('MULTIPLY', vo(560.0), -1), .0012, .8, b)
+    fm.done(fm.bsdf(fm.mix(fm.step(vo(240.0), .25, .75), lin(240, 241, 240), lin(208, 212, 212)), .28, b, **{'Subsurface_Weight': .85, 'Subsurface_Radius': (.012, .012, .013), 'Subsurface_Scale': 1.0, 'Coat_Weight': .35, 'Coat_Roughness': .12}))
+    put('肥皂沫', mesh('肥皂沫', np.dstack([X, H - .001]).reshape(-1, 3)[u], inv.reshape(F.shape)), fm.m, col, f, (0, y0, zw + .001))
+    a, t = np.meshgrid(np.linspace(0, 2 * np.pi, 13)[:-1], np.linspace(-.3, np.pi / 2, 7), indexing='ij')
+    ball = (np.stack([np.cos(a) * np.cos(t), np.sin(a) * np.cos(t), np.sin(t)], -1), grid_faces(12, 7, True))
+    a, r = rng.random(16000) * 2 * np.pi, rf * np.sqrt(rng.random(16000)) * .985
+    p = np.stack([r * np.cos(a), r * np.sin(a)], -1)
+    hh = foam(p)
+    ok = (hh > .0002) & (rng.random(len(p)) < np.where(hh < .010, .55, .10))
+    p, hh = p[ok], hh[ok]
+    bb = lib.M('肥皂泡')
+    fr = bb.math('ADD', bb.n('ShaderNodeFresnel', {0: 1.35}).outputs[0], .04)
+    bb.done(bb.n('ShaderNodeMixShader', {0: fr, 1: bb.n('ShaderNodeBsdfTransparent', {0: (.97, .975, .97, 1)}).outputs[0], 2: bb.n('ShaderNodeBsdfGlossy', {0: (1, 1, 1, 1), 'Roughness': .04}).outputs[0]}).outputs[0])
+    put('肥皂泡', scatter('肥皂泡', ball, np.c_[p, hh - .001], None, .0014 + .0042 * rng.random(len(p)) ** 3), bb.m, col, f, (0, y0, zw + .001))
     # 搓衣板：脚在盆底，斜靠着盆沿，上头冲着人
     p0, p1 = np.array([0, y0 + .085, .025]), np.array([0, y0 + R + .006, .222])
     u = (p1 - p0) / np.linalg.norm(p1 - p0)
