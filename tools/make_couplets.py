@@ -81,4 +81,6 @@ if __name__ == '__main__':
     paper('east_top', 1024 * 2, 280 * 2, '四季平安', False, 41)
     paper('fu_3', 900, 900, '福', True, 53, rot=180, diamond=True, size=.56, tear=.8)
     paper('fu_4', 900, 900, '福', True, 59, rot=180, diamond=True, size=.56, tear=.8)
+    for i, t in enumerate(('小麦', '花生', '玉米', '绿豆', '棉花', '黄豆', '芝麻', '谷子', '油菜籽', '高粱')):      # 粮缸上的红纸，次序同 layout.py
+        paper(f'grain_{i}', 420, 420 * len(t) - (120 if len(t) == 3 else 0), t, True, 80 + i, tear=.35, size=.74)
     paper('shrine', 560, 1400, '天地神位', True, 64, tear=.1, size=.66)

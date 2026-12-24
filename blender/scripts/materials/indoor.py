@@ -271,3 +271,78 @@ def sheet_glass(name='推拉玻璃'):
     g = m.n('ShaderNodeBsdfGlossy', {0: (1, 1, 1, 1), 'Roughness': .03}).outputs[0]
     s = m.n('ShaderNodeMixShader', {0: m.n('ShaderNodeFresnel', {0: 1.5}).outputs[0], 1: m.n('ShaderNodeBsdfTransparent', {0: lin(232, 244, 236)}).outputs[0], 2: g}).outputs[0]
     return m.done(m.n('ShaderNodeMixShader', {0: d, 1: s, 2: m.n('ShaderNodeBsdfDiffuse', {0: lin(176, 160, 132)}).outputs[0]}).outputs[0])
+
+
+# ---------------------------------------------------------------- 东北屋
+def lime_vat(name='石灰大缸', floor=.45):
+    """石灰抹的大缸：灰白、粗糙，淌着水渍，缸底一圈泥"""
+    m = M(name)
+    p = m.pos()
+    z = m.math('SUBTRACT', m.sep(p)[2], floor)
+    c = m.hsv(m.tex(P + 'white_plaster_rough_01_diff.jpg', p, .9), s=.4, v=1.9)
+    c = m.mix(.6, c, lin(240, 234, 218), 'MULTIPLY')
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 3.4, 7, .66, .4), .42, .66), .32), c, lin(168, 156, 134))
+    run = m.noise(m.map(p, (11, 11, .7)), 1.4, 6, .62)
+    c = m.mix(m.math('MULTIPLY', m.step(run, .54, .68), .42), c, lin(118, 100, 76))
+    c = m.mix(m.math('MULTIPLY', m.step(m.math('ADD', z, m.math('MULTIPLY', m.noise(p, 6, 6, .7), .22)), .27, .10), .8), c, lin(112, 88, 62))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 9, 7, .72), .62, .66), .7), c, lin(168, 158, 140))
+    h = m.math('ADD', m.tex(P + 'white_plaster_rough_01_disp.jpg', p, .7, color=False), m.math('MULTIPLY', m.noise(p, 55, 6, .7), .5))
+    return m.done(m.bsdf(c, .93, m.bump(h, .006), **{'Specular_IOR_Level': .2}))
+
+
+def grain(name, a, b, rough=.5, size=0.0, vein=0.0):
+    """粮食粒：每粒颜色不一样。size > 0 时是细粒（芝麻、油菜籽），用凹凸做出一粒一粒"""
+    m = M(name)
+    q = m.obj()
+    if size:
+        v = m.n('ShaderNodeTexVoronoi', {'Vector': q, 'Scale': 1 / size})
+        w = m.n('ShaderNodeTexVoronoi', {'Vector': q, 'Scale': 1 / size}, feature='DISTANCE_TO_EDGE').outputs[0]
+        c = m.mix(m.sep(v.outputs[1])[0], a, b)
+        c = m.mix(m.step(w, .16, .0), c, tuple(x * .22 for x in a[:3]) + (1,))
+        return m.done(m.bsdf(c, rough, m.bump(m.step(w, .0, .45), size * .9), **{'Specular_IOR_Level': .4}))
+    c = m.mix(m.attr('tag'), a, b)
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 160, 3), .5, .7), .25), c, tuple(x * .5 for x in a[:3]) + (1,))
+    return m.done(m.bsdf(c, rough, None, **{'Specular_IOR_Level': .45, 'Subsurface_Weight': .08, 'Subsurface_Radius': (.004, .002, .001)}))
+
+
+def homespun(name='老粗布床单'):
+    """自家织的老粗布：白底，红、蓝、绿的条子格子"""
+    m = M(name)
+    s = m.sep(m.obj())
+
+    def bands(x, period, spec):
+        f = m.math('FRACT', m.math('DIVIDE', m.math('ADD', x, 10.0), period))
+        return [(m.math('MULTIPLY', m.step(f, a, a + .012), m.step(f, b + .012, b)), k) for a, b, k in spec]
+    c = lin(222, 210, 184)
+    red, blue, green = lin(164, 48, 44), lin(56, 74, 128), lin(74, 116, 82)
+    for x, per in ((s[0], .21), (s[1], .21)):
+        for k, col in bands(x, per, ((.05, .24, red), (.29, .33, blue), (.52, .66, blue), (.70, .73, red), (.84, .92, green))):
+            c = m.mix(m.math('MULTIPLY', k, .55), c, col)
+    q = m.obj()
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 4, 6, .7), .42, .72), .35), c, lin(142, 122, 96))
+    w = m.math('MULTIPLY', m.math('SINE', m.math('MULTIPLY', s[0], 3600)), m.math('SINE', m.math('MULTIPLY', s[1], 3600)))
+    return m.done(m.bsdf(c, .95, m.bump(m.math('ADD', m.noise(q, 22, 5, .65), m.math('MULTIPLY', w, .07)), .004), **{'Sheen_Weight': .3}))
+
+
+def cobweb(name='蛛网'):
+    """挂着灰的蛛丝"""
+    m = M(name)
+    b = m.bsdf(lin(176, 166, 148), .9)
+    return m.done(m.n('ShaderNodeMixShader', {0: .72, 1: m.n('ShaderNodeBsdfTransparent').outputs[0], 2: b}).outputs[0])
+
+
+def gecko(name='壁虎皮'):
+    m = M(name)
+    q = m.obj()
+    c = m.mix(m.step(m.noise(q, 70, 5, .65), .40, .62), lin(128, 110, 90), lin(168, 150, 126))
+    band = m.math('SINE', m.math('ADD', m.math('MULTIPLY', m.sep(q)[0], 380), m.math('MULTIPLY', m.noise(q, 60, 3), 5)))
+    c = m.mix(m.math('MULTIPLY', m.step(band, .25, .8), .6), c, lin(76, 62, 50))
+    v = m.n('ShaderNodeTexVoronoi', {'Vector': q, 'Scale': 900.0}).outputs[0]
+    return m.done(m.bsdf(c, .55, m.bump(v, .0004), **{'Specular_IOR_Level': .35, 'Subsurface_Weight': .15, 'Subsurface_Radius': (.004, .002, .001)}))
+
+
+def fluff(name='棉花'):
+    m = M(name)
+    q = m.obj()
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 30, 5, .7), .5, .8), .3), lin(244, 240, 230), lin(206, 194, 168))
+    return m.done(m.bsdf(c, 1.0, m.bump(m.noise(m.map(q, (1, 1, 1)), 130, 6, .75, 1.5), .004), **{'Sheen_Weight': .8, 'Subsurface_Weight': .4, 'Subsurface_Radius': (.02, .018, .015), 'Specular_IOR_Level': .1}))

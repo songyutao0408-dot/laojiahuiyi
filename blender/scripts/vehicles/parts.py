@@ -81,8 +81,8 @@ def truck_wheel(col, parent, loc, R=.335, W=.15, out=1):
     return f
 
 
-def sheet(name, fn, nu, nv, mat, col, parent, thick=.003, uv=None):
-    """薄铁皮：fn(U, V) → (…,3)，正反两面加边"""
+def sheet(name, fn, nu, nv, mat, col, parent, thick=.003, uv=None, one_side=False):
+    """薄铁皮：fn(U, V) → (…,3)，正反两面加边。one_side：字只印在外面"""
     U, V = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv), indexing='ij')
     P = np.stack(np.broadcast_arrays(*fn(U, V)), -1).astype(float)
     from core.util import grid_normals
@@ -90,8 +90,8 @@ def sheet(name, fn, nu, nv, mat, col, parent, thick=.003, uv=None):
     Q = P + N * thick
     g = Merge()
     w = np.stack([U, V], -1) if uv is None else uv(U, V)
-    g.add(P, grid_faces(nu, nv, flip=True), w)
+    g.add(P, grid_faces(nu, nv, flip=True), w * 0 - 1 if one_side else w)
     g.add(Q, grid_faces(nu, nv), w)
     for a, b in ((P[0], Q[0]), (Q[-1], P[-1]), (Q[:, 0], P[:, 0]), (P[:, -1], Q[:, -1])):
-        g.add(np.stack([a, b], 1), grid_faces(len(a), 2))
+        g.add(np.stack([a, b], 1), grid_faces(len(a), 2), np.full((len(a), 2, 2), -1.0))
     return put(name, g.mesh(name), mat, col, parent)

@@ -303,9 +303,6 @@ def shell():
     r = H['rect']
     yb = yard(0, 0, r['z0'])[1]
     box('屋顶', r['x0'] + .05, r['x1'] - .05, FACE + .05, yb - .05, H['height'] - .12, H['height'] - .06, m, col)
-    box('东屋地', 1.5, r['x1'] - .06, FACE + .1, yb - .06, 0, FLOOR, m, col)
-    # 东屋的后墙，免得窗户透出天光（第五阶段换成真的屋子）
-    box('东屋后', 1.5, r['x1'] - .06, FACE + 2.6, FACE + 2.65, 0, H['height'], lib.limewash('东屋白灰'), col)
 
 
 def other_faces():

@@ -31,7 +31,7 @@ SHOTS = {
     'garden': ((3.2, 1.55, 1.9), (6.0, 1.05, -1.2), 28, (1920, 1280), 8),
     'backyard': ((-1.9, 1.45, 3.5), (.4, .95, 7.0), 25, (1920, 1280), 8),
     'impatiens': ((4.75, .85, -2.2), (5.3, .42, -3.7), 48, (1200, 1500), 4),
-    'yard_east': ((-3.2, 1.6, 3.6), (3.4, 1.25, -1.4), 24, (1920, 1280), 0),
+    'yard_east': ((-3.4, 1.55, .55), (3.4, 1.2, -1.9), 24, (1920, 1280), 0),
     'tricycle': ((1.55, 1.45, 6.1), (-.75, .72, 2.85), 38, (1920, 1280), 8),
     'tricycle_front': ((2.75, 1.25, 4.3), (.1, .75, 2.9), 40, (1600, 1200), 5.6),
     'tricycle_wheel': ((.75, .75, 4.6), (.45, .5, 2.9), 50, (1200, 1000), 5.6),
@@ -42,6 +42,10 @@ SHOTS = {
     'outer_east': ((-5.1, 1.95, -6.9), (-1.7, 1.2, -6.5), 24, (1920, 1280), 0, 5.0),
     'basin': ((-2.75, 1.75, -5.55), (-1.95, 1.12, -4.75), 38, (1200, 1500), 5.6, 5.0),
     'sewing': ((-3.3, 1.75, -6.6), (-1.95, 1.2, -7.6), 38, (1600, 1200), 5.6, 5.0),
+    'east': ((6.55, 1.95, -4.75), (2.6, 1.05, -8.0), 21, (1920, 1280), 0, 5.0),
+    'east_vats': ((3.55, 1.95, -6.3), (2.15, 1.18, -7.3), 26, (1600, 1200), 0, 5.2),
+    'east_bed': ((3.0, 1.95, -7.3), (5.9, .95, -4.9), 24, (1600, 1200), 0, 5.2),
+    'gecko': ((5.3, 2.35, -8.0), (5.28, 2.65, -8.82), 60, (1200, 900), 0, 5.2),
     'inner': ((-1.1, 2.0, -4.6), (.25, 1.15, -8.0), 19, (1600, 1200), 0, 5.4),
     'inner_candles': ((-.75, 1.75, -7.0), (.0, .82, -4.4), 21, (1600, 1200), 0, 6.1),
     'inner_cabinets': ((-1.05, 1.75, -6.0), (1.2, 1.32, -6.15), 23, (1600, 1200), 0, 5.9),
@@ -49,21 +53,21 @@ SHOTS = {
     'candle_top': ((-.05, 1.95, -5.55), (.05, 1.02, -4.45), 34, (1600, 1200), 4, 6.2),
     'toilet': ((2.7, 1.7, 5.2), (5.6, .7, 6.9), 28, (1600, 1067), 8),
 }
-PARTS = ('house', 'west', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
+PARTS = ('house', 'west', 'east', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
 
 
 def build(parts, light='dusk'):
     from buildings import earth_walls, kitchen, north_house, south_side
     from ground import yard_ground
     from garden import backyard, vegetables
-    from rooms import west
+    from rooms import east, west
     from scenery import outside
     from trees import jujube, paulownia, pomegranate
     from yard import water_vat, well
     from lighting import dusk
     from vehicles import bicycle, tricycle
     jobs = {
-        'house': north_house.build, 'west': west.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
+        'house': north_house.build, 'west': west.build, 'east': east.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
         'ground': yard_ground.build_yard, 'vat': water_vat.build,
         'pomegranate': pomegranate.build, 'jujube': jujube.build, 'well': well.build, 'garden': vegetables.build,
         'backyard': backyard.build, 'outside': outside.build,

@@ -42,7 +42,7 @@ def bed(col, f, paint, side, under, iron):
             q = np.stack([y, V * 0 + s, V], -1)
             dent = .006 * fbm(q, 1.7, 3, 3) - .010 * np.exp(-((noise(q, 2.4, 5) - .6) / .16) ** 2)
             return s * (BW / 2 + .010 * prof(V) + dent), y, BZ + V * BH
-        sheet('栏板', fn, 260, 90, side, col, f, .003)
+        sheet('栏板', fn, 260, 90, side, col, f, .003, one_side=True)
         rbox('栏板上沿', (.034, L, .030), paint, col, f, (s * (BW / 2 + .004), (BY0 + BY1) / 2, BZ + BH + .006), res=.012, r=.006, seed=3, rough=.001, chips=6, big=.003)
         rbox('栏板下沿', (.030, L, .034), paint, col, f, (s * (BW / 2 + .004), (BY0 + BY1) / 2, BZ - .008), res=.012, r=.006, seed=4, rough=.001, chips=6, big=.002)
         for q in (BY0 + .02, BY1 - .02):

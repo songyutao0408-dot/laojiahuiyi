@@ -204,6 +204,28 @@ class Merge:
         return mesh(name, np.concatenate(self.V), np.concatenate(self.F), np.concatenate(self.U), attrs={'tag': np.concatenate(self.A), 'vein': np.concatenate(self.E)})
 
 
+def scatter(name, base, T, R=None, S=None, tag=None):
+    """把一个小件（P, F）撒成一整个网格：粮食粒这种成千上万的东西。T (n,3)，R (n,3,3)，S (n,)"""
+    P, F = np.asarray(base[0], float).reshape(-1, 3), np.asarray(base[1])
+    n, k = len(T), len(P)
+    V = np.broadcast_to(P, (n, k, 3)) if S is None else P[None] * np.asarray(S)[:, None, None]
+    if R is not None:
+        V = np.einsum('nij,nkj->nki', R, V)
+    V = (V + np.asarray(T)[:, None]).reshape(-1, 3)
+    Q = (F[None] + (np.arange(n) * k)[:, None, None]).reshape(-1, F.shape[1])
+    tag = np.random.default_rng(3).random(n) if tag is None else tag
+    return mesh(name, V, Q, attrs={'tag': np.repeat(tag, k)})
+
+
+def eulers(e):
+    """一串欧拉角 (n,3) → 旋转矩阵 (n,3,3)"""
+    c, s = np.cos(e), np.sin(e)
+    (cx, cy, cz), (sx, sy, sz), o = c.T, s.T, np.zeros(len(e))
+    return np.stack([np.stack([cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx], -1),
+                     np.stack([sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx], -1),
+                     np.stack([-sy, cy * sx, cy * cx], -1)], 1)
+
+
 def euler(rx, ry, rz):
     cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
     return (np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]) @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])

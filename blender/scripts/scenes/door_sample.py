@@ -40,7 +40,10 @@ def main():
     from trees import paulownia
     from yard import water_vat
     from lighting import dusk
+    from rooms import east, west
     north_house.build()
+    west.build()
+    east.build()
     surroundings.build()
     yard_ground.build()
     paulownia.build(0, density=.75)
