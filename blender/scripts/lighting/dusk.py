@@ -42,3 +42,19 @@ def build(azimuth=46, elevation=35, sun=6.0, sky=.18, exposure=.22, color=(1.0, 
 def morning():
     """早晨八点多：太阳在东南，光白一些。看朝东的东西（厨房）用。"""
     build(azimuth=-52, elevation=33, sun=5.4, sky=.16, exposure=-.12, color=(1.0, .84, .64))
+
+
+def portals():
+    """门窗上的“天光口”：告诉渲染器天光从哪儿进屋，屋里噪点少。只在屋里的机位打开"""
+    from core.util import LAYOUT
+    H = LAYOUT['NORTH_HOUSE']
+    for r in H['rooms']:
+        for o in [r['door']] + r['windows']:
+            l = bpy.data.lights.new('天光口', 'AREA')
+            l.shape, l.size, l.size_y = 'RECTANGLE', o['width'], o['height']
+            l.cycles.is_portal = True
+            q = bpy.data.objects.new('天光口', l)
+            q.location = (o['x'], -H['rect']['z1'] + .02, H['floor'] + o.get('sill', 0) + o['height'] / 2)
+            q.rotation_euler = (math.radians(90), 0, 0)
+            q.hide_render = True
+            bpy.context.scene.collection.objects.link(q)

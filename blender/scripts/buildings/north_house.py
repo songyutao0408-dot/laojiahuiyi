@@ -296,74 +296,6 @@ def window(op, inner=False):
     obj('玻璃', mesh('玻璃', P, F, U, False), glass, col, (mid, y + .006, z0 + h / 2))
 
 
-def interior_west():
-    """西北屋外屋的壳子和从门口瞥得见的东西。完整陈设到第 7 步再做。"""
-    col = collection('西北屋_外屋')
-    R, W = H['rooms'][0], LAYOUT['WEST_ROOM']
-    ox, oy, _ = yard(W['origin']['x'], 0, W['origin']['z'])
-    X = lambda x: ox + x
-    Y = lambda z: oy - z
-    D, top = W['size']['d'], FLOOR + W['size']['h']
-    px = W['partition']['x'] - W['partition']['thickness'] / 2
-    wash = lib.limewash('旧大白', FLOOR + W['dado'])
-    y0, y1 = Y(D), Y(0)
-    box('北墙', X(-.18), X(px + .24), y1, y1 + .18, 0, top, wash, col)
-    box('西墙', X(-.18), X(0), y0, y1, 0, top, wash, col)
-    box('隔墙', X(px), X(px + .24), y0, y1, 0, top, wash, col)
-    box('顶棚', X(-.18), X(px + .24), y0 - .18, y1 + .18, top, top + .15, lib.limewash('顶棚白灰'), col)
-    # 南墙里面
-    for a, b in ((X(0), -6.4), (-5.2, -4.2), (-3.3, X(px))):
-        box('南墙里', a, b, y0 - .004, y0 + .004, FLOOR, top, wash, col)
-    # 旧砖地
-    rng = np.random.default_rng(5)
-    mats = lib.old_brick('旧砖地', stain=False)
-    br = brick_meshes(mats, 8, tag='地砖', res=.012)
-    box('地底', X(-.1), X(px), y0 - .24, y1, 0, FLOOR - .006, lib.plain('地缝土', lib.lin(120, 100, 78)), col)
-    ny = int((D + .1) / (BW + .008))
-    for j in range(ny):
-        for i in range(int(px / (BL + .008)) + 2):
-            x = (i + (.5 if j % 2 else 0)) * (BL + .008)
-            if x < px:
-                obj('地砖', br[rng.integers(len(br))], None, col, (X(x), y0 - .02 + (j + .5) * (BW + .008), FLOOR - BH / 2 + rng.normal(0, .001)))
-    # 大木头炕
-    K = W['outer']['kang']
-    dark = lib.wood('炕身木板', lib.lin(92, 58, 36), lib.lin(34, 20, 13), 1, .5, gloss=.15)
-    kx, kh = X(K['width']), FLOOR + K['height']
-    n = 26
-    for i in range(n):
-        plank('炕板', D / n - .003, K['height'] - .06, .03, 300 + i % 9, dark, col, (kx - .03, y0 + (i + .5) * D / n, FLOOR + (K['height'] - .06) / 2),
-              (0, 0, math.pi / 2), res=.03, chips=0)
-    plank('炕沿', .09, D, .11, 330, dark, col, (kx - .045, (y0 + y1) / 2, kh - .03), (0, 0, math.pi / 2), horizontal=True, res=.03)
-    box('炕面', X(0), kx - .08, y0, y1, FLOOR, kh - .01, lib.plain('炕席', lib.lin(176, 146, 92)), col)
-    cols = [(150, 24, 30), (112, 20, 34), (34, 92, 60), (196, 96, 112), (48, 74, 128)]
-    for j, zz in enumerate((1.1, 2.6)):
-        for i, c in enumerate(cols):
-            P, F, U = rounded_box((.6, .95, .135), .03, r=.06, seed=60 + i + j * 7, rough=.0, big=.02)
-            obj('棉被', mesh('棉被', P, F, U), lib.cloth(f'缎子{j}{i}', lib.lin(*c), True), col, (X(.33), Y(zz), kh + .07 + i * .125))
-    pil = lib.cloth('枕头', lib.lin(206, 190, 168))
-    for i in range(4):
-        P, F, U = rounded_box((.26, .5, .15), .03, r=.07, seed=80 + i, rough=0, big=.02)
-        obj('枕头', mesh('枕头', P, F, U), pil, col, (kx - .26, Y(.6 + i * 1.05), kh + .08))
-    # 白纱蚊帐：朝外一面中间撩开
-    net = W['outer']['net']
-    gauze = lib.cloth('白纱', lib.lin(226, 220, 204), thin=.45)
-    bam = lib.wood('竹竿', lib.lin(176, 146, 88), lib.lin(110, 82, 46), .6, .5)
-    nt = FLOOR + net['top']
-    for a, b, tie in ((0.05, net['open'][0], 1), (net['open'][1], D - .05, -1)):
-        nu, nv = 140, 60
-        U_, V_ = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv), indexing='ij')
-        zz = a + (b - a) * U_
-        end = a if tie > 0 else b
-        g = np.exp(-((V_ - .42) / .25) ** 2) * .72 + (V_ < .42) * (.72 - np.exp(-((V_ - .42) / .25) ** 2) * .72) * .9
-        zz = zz + (end - zz) * g
-        xx = kx - .02 + .022 * np.sin(U_ * 70 + 2 * np.sin(V_ * 3)) * (1 - .3 * g)
-        P = np.stack([X(0) * 0 + xx, Y(zz), kh + (nt - kh) * V_], -1)
-        obj('蚊帐', mesh('蚊帐', P, grid_faces(nu, nv)), gauze, col)
-    for zz in (.05, D - .05):
-        plank('蚊帐竿', .03, nt - FLOOR, .03, 350, bam, col, (kx - .02, Y(zz), (nt + FLOOR) / 2), res=.03, chips=0)
-    plank('蚊帐横竿', .03, D - .1, .03, 351, bam, col, (kx - .02, (y0 + y1) / 2, nt), (0, 0, math.pi / 2), horizontal=True, res=.03, chips=0)
-
-
 def shell():
     """看不见细节的部分：屋顶、东北屋，只管挡光。"""
     col = collection('北屋_其余')
@@ -372,8 +304,8 @@ def shell():
     yb = yard(0, 0, r['z0'])[1]
     box('屋顶', r['x0'] + .05, r['x1'] - .05, FACE + .05, yb - .05, H['height'] - .12, H['height'] - .06, m, col)
     box('东屋地', 1.5, r['x1'] - .06, FACE + .1, yb - .06, 0, FLOOR, m, col)
-    # 里屋和东屋的隔断，免得窗户透出天光
-    box('里屋后', -1.5, r['x1'] - .06, FACE + 2.6, FACE + 2.65, 0, H['height'], lib.limewash('里屋白灰'), col)
+    # 东屋的后墙，免得窗户透出天光（第五阶段换成真的屋子）
+    box('东屋后', 1.5, r['x1'] - .06, FACE + 2.6, FACE + 2.65, 0, H['height'], lib.limewash('东屋白灰'), col)
 
 
 def other_faces():
@@ -486,7 +418,6 @@ def build():
     for op in openings():
         if op[4] == 'window':
             window(op)
-    interior_west()
     shell()
     other_faces()
     shrine()

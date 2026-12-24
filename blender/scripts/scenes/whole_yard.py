@@ -36,22 +36,29 @@ SHOTS = {
     'tricycle_front': ((2.75, 1.25, 4.3), (.1, .75, 2.9), 40, (1600, 1200), 5.6),
     'tricycle_wheel': ((.75, .75, 4.6), (.45, .5, 2.9), 50, (1200, 1000), 5.6),
     'bicycle': ((-4.75, 1.05, 5.35), (-5.85, .55, 3.25), 34, (1600, 1200), 5.6),
+    'outer': ((-3.1, 1.95, -4.45), (-4.75, 1.22, -8.2), 20, (1920, 1280), 0, 5.0),
+    'outer_table': ((-3.75, 1.75, -5.7), (-3.95, 1.32, -8.6), 34, (1600, 1200), 8, 5.0),
+    'outer_kang': ((-3.0, 1.95, -6.9), (-6.9, 1.35, -7.2), 24, (1920, 1280), 0, 5.0),
+    'outer_east': ((-5.1, 1.95, -6.9), (-1.7, 1.2, -6.5), 24, (1920, 1280), 0, 5.0),
+    'basin': ((-2.75, 1.75, -5.55), (-1.95, 1.12, -4.75), 38, (1200, 1500), 5.6, 5.0),
+    'sewing': ((-3.3, 1.75, -6.6), (-1.95, 1.2, -7.6), 38, (1600, 1200), 5.6, 5.0),
     'toilet': ((2.7, 1.7, 5.2), (5.6, .7, 6.9), 28, (1600, 1067), 8),
 }
-PARTS = ('house', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
+PARTS = ('house', 'west', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
 
 
 def build(parts, light='dusk'):
     from buildings import earth_walls, kitchen, north_house, south_side
     from ground import yard_ground
     from garden import backyard, vegetables
+    from rooms import west
     from scenery import outside
     from trees import jujube, paulownia, pomegranate
     from yard import water_vat, well
     from lighting import dusk
     from vehicles import bicycle, tricycle
     jobs = {
-        'house': north_house.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
+        'house': north_house.build, 'west': west.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
         'ground': yard_ground.build_yard, 'vat': water_vat.build,
         'pomegranate': pomegranate.build, 'jujube': jujube.build, 'well': well.build, 'garden': vegetables.build,
         'backyard': backyard.build, 'outside': outside.build,
@@ -63,6 +70,7 @@ def build(parts, light='dusk'):
         jobs[p]()
         print(f'  {p} {time.time() - t:.0f}s', flush=True)
     dusk.morning() if light == 'morning' else dusk.build()
+    dusk.portals()
 
 
 def setup(a):
@@ -70,7 +78,7 @@ def setup(a):
     r, c = sc.render, sc.cycles
     r.engine, r.use_persistent_data = 'CYCLES', True
     c.device, c.samples = 'CPU', a.samples
-    c.use_adaptive_sampling, c.adaptive_threshold = True, .025
+    c.use_adaptive_sampling, c.adaptive_threshold = True, .035
     c.use_denoising, c.denoiser = True, 'OPENIMAGEDENOISE'
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 7, 4, 3
     c.transparent_max_bounces, c.sample_clamp_indirect = 12, 6
@@ -78,7 +86,7 @@ def setup(a):
         r.threads_mode, r.threads = 'FIXED', a.threads
     from core.util import yard
     cams = {}
-    for n, (p, t, f, res, stop) in SHOTS.items():
+    for n, (p, t, f, res, stop, *_) in SHOTS.items():
         cam = bpy.data.objects.new('机位_' + n, bpy.data.cameras.new(n))
         p, t = Vector(yard(*p)), Vector(yard(*t))
         cam.location = p
@@ -118,8 +126,13 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=str(p), compress=True, relative_remap=True)
         print('存好', p)
         return
+    base = sc.view_settings.exposure
     for s in a.shot.split(','):
         sc.camera = cams[s]
+        sc.view_settings.exposure = base + (SHOTS[s][5] if len(SHOTS[s]) > 5 else 0)      # 屋里暗，单独加曝光
+        for o in sc.objects:
+            if o.name.startswith('天光口'):
+                o.hide_render = len(SHOTS[s]) < 6
         sc.render.resolution_x, sc.render.resolution_y = SHOTS[s][3]
         sc.render.resolution_percentage = a.scale
         sc.render.filepath = str(pathlib.Path(a.out).resolve() / f'{s}.png')

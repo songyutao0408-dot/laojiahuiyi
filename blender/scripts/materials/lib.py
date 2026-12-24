@@ -113,11 +113,33 @@ class M:
         """size: 贴图铺一遍是多少米"""
         s = size if isinstance(size, (tuple, list)) else (size,) * 3
         v = self.map(vec, tuple(1 / k for k in s))
+        world = box and self._world(vec)
+        if world:
+            v = self._facing(v)
         nd = self.n('ShaderNodeTexImage', {'Vector': v}, image=image(name, color))
-        if box:
+        if box and not world:
             nd.projection = 'BOX'
             nd.projection_blend = .25
         return nd.outputs[0]
+
+    def _world(self, sock):
+        """这个坐标是不是从世界坐标来的"""
+        nd = sock.node
+        while nd.type in ('MAPPING', 'VECT_MATH') and nd.inputs[0].is_linked:
+            nd = nd.inputs[0].links[0].from_node
+        return nd.type == 'NEW_GEOMETRY'
+
+    def _facing(self, v):
+        """按世界里的朝向挑投影面。Blender 自带的方盒投影看的是物体自己的朝向，转过方向的墙会拉丝。"""
+        if not hasattr(self, '_ax'):
+            n = [self.math('ABSOLUTE', q) for q in self.sep(self.n('ShaderNodeNewGeometry').outputs['Normal'])]
+            isx = self.math('GREATER_THAN', n[0], self.math('MAXIMUM', n[1], n[2]))
+            isz = self.math('MULTIPLY', self.math('SUBTRACT', 1, isx), self.math('GREATER_THAN', n[2], n[1]))
+            self._ax = isx, isz
+        isx, isz = self._ax
+        x, y, z = self.sep(v)
+        pick = lambda k, a, b: self.math('ADD', self.math('MULTIPLY', a, self.math('SUBTRACT', 1, k)), self.math('MULTIPLY', b, k))
+        return self.n('ShaderNodeCombineXYZ', {0: pick(isx, x, y), 1: pick(isz, z, y)}).outputs[0]
 
     def bump(self, h, dist=.002, strength=1.0, normal=None):
         return self.n('ShaderNodeBump', {'Height': h, 'Distance': dist, 'Strength': strength,
