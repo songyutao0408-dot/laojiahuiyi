@@ -8,6 +8,7 @@
 pip install "bpy==5.2.*" pillow numpy        # Python 3.13
 python tools/fetch_textures.py               # 下载扫描贴图和字体
 python tools/make_couplets.py                # 画春联、福字
+python tools/fetch_humans.py                 # 下载人体底模和皮肤贴图（MakeHuman，CC0）
 python blender/scripts/scenes/door_sample.py --shot hero --samples 20 --scale 40   # 快速看一眼，约 1 分钟
 python blender/scripts/scenes/door_sample.py --shot hero,door,vat --samples 80 --scale 100 --out renders/door_sample
 python blender/scripts/scenes/door_sample.py --save blender/samples/door_sample.blend
@@ -19,6 +20,9 @@ python blender/scripts/scenes/door_sample.py --save blender/samples/door_sample.
 python tools/make_mural.py                   # 画影背墙瓷砖画
 python blender/scripts/scenes/whole_yard.py --shot kitchen --light morning --samples 20 --scale 40
 GROUND=.03 python blender/scripts/scenes/whole_yard.py --shot gate_out --parts walls,south,ground --samples 12 --scale 35   # 只建几样，草图更快
+python blender/scripts/scenes/whole_yard.py --shot night_house --light night   # dawn 清晨 / noon 正午 / dusk 傍晚 / night 夜里
+python blender/scripts/characters/bake.py mother                              # 重算谁的衣服（布料模拟，一个人 5~12 分钟）
+FINE=1 python ...                                                             # 人物近景：衣服皮肤再细分一次，多占内存
 ```
 
 ## 约定
@@ -27,6 +31,9 @@ GROUND=.03 python blender/scripts/scenes/whole_yard.py --shot gate_out --parts w
 - 砖是真的一块块砌的（一顺一丁，24 × 11.5 × 5.3 cm），灰缝是单独一层；抹灰掉皮用网格陷下去露出底下的砖，不是画上去的。
 - 材质都在 `materials/lib.py`；砖和灰缝共用 `weather()`，雨水印、泛碱才能连成一片。
 - 造型工具在 `core/shapes.py`：`frame()` 局部坐标架、`Bricks` 砌墙（墙角咬槎用 toothed）、`skin` 残留的灰皮、`lathe` 旋转体、`tube` 管子、`Merge` 合并小件。
+- 四档时间、星空、灯泡、薄雾、炊烟都在 `lighting/times.py`。
+- 人：`characters/`。`cast` 五个人的体型，`poses` 姿势，`garments` 裁衣服，`bake` 布料模拟（结果存 `blender/assets/people/*.npz`，入库），`wear` 穿戴，`hair` 头发，`family` 摆进院子。**改了姿势或衣服要重新 bake**；衣服底下的身体不生成；脸是调出来的，不照照片。
+- 动物：`animals/`。`clay` 捏形体，毛是一根根的发丝，公鸡羽毛是一片片的。
 - 光：`lighting/dusk.py`（`morning()` 是早晨，看朝东的厨房用）。灯的太阳高度 35°，天空里的太阳 16°。
 
 ## 总计划（用户让自己规划步骤）
@@ -39,8 +46,8 @@ GROUND=.03 python blender/scripts/scenes/whole_yard.py --shot gate_out --parts w
 - [x] 三、院子里的车：三马车、二八自行车
 - [x] 四、西北屋：外屋、里屋
 - [x] 五、东北屋、厨房里头
-- [ ] 六、人和动物：父亲和大黄、母亲、小女孩、两个男孩、黑猪、公鸡、小鸡
-- [ ] 七、四档时间、夜里的灯、炊烟、灶火；整个院子的成品图
+- [x] 六、人和动物：父亲和大黄、母亲、小女孩、两个男孩、黑猪、公鸡、小鸡
+- [x] 七、四档时间、夜里的灯、炊烟、灶火；整个院子的成品图
 - [ ] 八、动作、烘焙、网页版：走进去、互动、音乐、单文件 HTML
 
 ## 下次注意
@@ -48,7 +55,7 @@ GROUND=.03 python blender/scripts/scenes/whole_yard.py --shot gate_out --parts w
 - 屋里机位的曝光写在 `SHOTS` 第 6 项；屋里太黑先看这个，再看“天光口”
 - 粮食粒、草籽这类成千上万的小东西用 `core/shapes.scatter()`
 
-- 整个院子一份场景要占六七 GB 内存，**同时只能渲染一份**；草图用 `--parts` 只建要看的几样，可以几份并行
+- 整个院子一份场景要占十二三 GB 内存，**同时只能渲染一份**；草图用 `--parts` 只建要看的几样，可以几份并行
 
-- 按 `layout.py`，父亲和大黄就站在主镜头正前方，这次先没放，人物到第 10 步做；那时主镜头要重新选位置
+- 主镜头改用 `yard_east`（父亲、大黄、母亲同框）；`door_sample.py` 的 hero 只当质感标准
 - 门板的开合角度（左 62°、右 15°）是为了能看见倒福定的，可改

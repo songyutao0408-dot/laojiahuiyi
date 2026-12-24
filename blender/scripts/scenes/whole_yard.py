@@ -33,12 +33,12 @@ SHOTS = {
     'impatiens': ((4.75, .85, -2.2), (5.3, .42, -3.7), 48, (1200, 1500), 4),
     'yard_east': ((-3.1, 1.6, 2.9), (1.0, 1.25, -1.6), 24, (1920, 1280), 0),
     'smoke': ((1.2, 1.5, 4.6), (-5.2, 3.4, -1.2), 26, (1600, 1200), 0),
-    'night_house': ((1.4, 1.45, 3.9), (-2.4, 1.55, -4.0), 24, (1920, 1280), 0),
+    'night_house': ((-.6, 1.5, 1.95), (-3.9, 1.6, -4.3), 24, (1920, 1280), 0),
     'father': ((-1.75, 1.35, 2.15), (-1.28, .95, -.28), 50, (1200, 1500), 4),
     'mother': ((1.55, 1.05, 1.35), (.33, .48, -.05), 45, (1600, 1200), 5.6),
-    'girl': ((-4.75, 1.35, .55), (-5.75, .62, -.95), 32, (1600, 1200), 5.6, 5.0),
+    'girl': ((-5.0, 1.32, .38), (-5.9, .64, -.92), 26, (1600, 1200), 5.6, 5.7),
     'swing_boys': ((.95, 1.05, 5.65), (3.05, .82, 3.75), 40, (1600, 1200), 5.6),
-    'pigs': ((4.75, 1.65, 3.55), (6.25, .45, 4.7), 26, (1600, 1200), 8, 1.3),
+    'pigs': ((4.95, 1.62, 4.5), (6.1, .42, 4.52), 21, (1600, 1200), 8, 1.2),
     'rooster': ((4.3, 2.75, -.35), (7.3, 2.46, 1.2), 85, (1200, 1200), 5.6),
     'chicks': ((1.25, .42, 1.95), (.95, .08, 1.05), 45, (1600, 1200), 4),
     'tricycle': ((1.55, 1.45, 6.1), (-.75, .72, 2.85), 38, (1920, 1280), 8),
@@ -111,7 +111,7 @@ def setup(a):
     c.use_adaptive_sampling, c.adaptive_threshold = True, .035
     c.use_denoising, c.denoiser = True, 'OPENIMAGEDENOISE'
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 7, 4, 3
-    c.transparent_max_bounces, c.sample_clamp_indirect = 12, 6
+    c.transparent_max_bounces, c.sample_clamp_indirect, c.volume_bounces = 12, 6, 2
     if a.threads:
         r.threads_mode, r.threads = 'FIXED', a.threads
     from core.util import yard
@@ -140,6 +140,7 @@ def main():
     ap.add_argument('--scale', type=int, default=50)
     ap.add_argument('--out', default='renders/draft')
     ap.add_argument('--light', default='dusk', help='dawn 清晨 / morning 早晨 / noon 正午 / dusk 傍晚 / night 夜里')
+    ap.add_argument('--ev', type=float, default=0, help='这一批再亮 / 暗几档')
     ap.add_argument('--save')
     ap.add_argument('--threads', type=int, default=0)
     a = ap.parse_args(argv)
@@ -156,7 +157,7 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=str(p), compress=True, relative_remap=True)
         print('存好', p)
         return
-    base = sc.view_settings.exposure
+    base = sc.view_settings.exposure + a.ev
     for s in a.shot.split(','):
         sc.camera = cams[s]
         sc.view_settings.exposure = base + (SHOTS[s][5] if len(SHOTS[s]) > 5 else 0)      # 屋里暗，单独加曝光

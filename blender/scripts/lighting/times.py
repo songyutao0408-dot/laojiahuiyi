@@ -11,8 +11,8 @@ from materials.lib import M
 
 def dawn():
     """太阳刚上来，东南偏东，粉橙色；院子里一层薄雾"""
-    dusk.build(azimuth=-66, elevation=17, sun=4.6, sky=.20, exposure=.45, color=(1.0, .66, .46))
-    mist(.010, (1.0, .90, .84))
+    dusk.build(azimuth=-66, elevation=17, sun=4.6, sky=.20, exposure=.60, color=(1.0, .60, .42))
+    mist(.024, (1.0, .90, .84))
 
 
 def noon():
@@ -21,7 +21,7 @@ def noon():
 
 def night():
     """月光从东南来，发蓝；满天星；外屋、东北屋、厨房的灯泡亮着"""
-    dusk.build(azimuth=-45, elevation=40, sun=.075, sky=0, exposure=2.6, color=(.62, .76, 1.0))
+    dusk.build(azimuth=-45, elevation=40, sun=.36, sky=0, exposure=2.85, color=(.46, .64, 1.0))
     sc = bpy.context.scene
     w = sc.world
     t = w.node_tree
@@ -30,7 +30,7 @@ def night():
     d = n('ShaderNodeTexCoord').outputs['Generated']
     s = n('ShaderNodeSeparateXYZ', {0: d}).outputs[2]
     grad = n('ShaderNodeMapRange', {0: s, 1: 0.0, 2: .7, 3: 1.0, 4: 0.0}).outputs[0]
-    base = n('ShaderNodeMix', {0: grad, 6: (.0016, .0026, .0062, 1), 7: (.0060, .0082, .0135, 1)}, data_type='RGBA').outputs[2]
+    base = n('ShaderNodeMix', {0: grad, 6: (.0026, .0044, .0105, 1), 7: (.0085, .0120, .0215, 1)}, data_type='RGBA').outputs[2]
     out = base
     for sc_, thr, e in ((95, .11, .16), (210, .16, .055), (38, .055, .55)):              # 三种亮度的星
         v = n('ShaderNodeTexVoronoi', {'Vector': d, 'Scale': float(sc_)})
@@ -57,7 +57,7 @@ def _node(t, kind, inp=None, **props):
     return nd
 
 
-def lamps(power=34):
+def lamps(power=48):
     """灯泡亮起来：里屋的不亮（要自己拉开关）；厨房的暗一些"""
     bpy.context.view_layer.update()
     glow = M('亮着的灯丝')
@@ -119,15 +119,21 @@ def smoke(amount=1.0):
     e = m.math('SUBTRACT', 1.0, m.math('DIVIDE', r, R))
     d = m.step(m.math('ADD', e, m.math('MULTIPLY', m.math('SUBTRACT', n1, .5), 2.2)), .18, .95)
     fade = m.math('MULTIPLY', m.step(t, 0, .01), m.math('POWER', m.math('MAXIMUM', m.math('SUBTRACT', 1, t), .0), 1.6))
-    d = m.math('MULTIPLY', m.math('MULTIPLY', d, fade), m.math('DIVIDE', 3.4 * amount, m.math('ADD', .16, tt)))
-    v = m.n('ShaderNodeVolumeScatter', {'Color': (.82, .84, .88, 1), 'Density': d, 'Anisotropy': .25}).outputs[0]
+    d = m.math('MULTIPLY', m.math('MULTIPLY', d, fade), m.math('DIVIDE', 2.9 * amount, m.math('ADD', .16, tt)))
+    v = m.n('ShaderNodeVolumeScatter', {'Color': (.95, .955, .97, 1), 'Density': d, 'Anisotropy': .25}).outputs[0]
     m.t.links.new(v, _out(m).inputs['Volume'])
     box('炊烟', (x0 - .9, y0 - 4.6, z0 - .05), (x0 + 5.0, y0 + .9, z0 + H), m)
 
 
+HAZE = {'dawn': ((.90, .70, .62), .52), 'morning': ((.78, .76, .70), .62), 'noon': ((.70, .78, .88), .80), 'night': ((.0060, .0085, .0150), 1.0)}
 SMOKE = {'dawn': 1.0, 'dusk': .8, 'morning': .9, 'noon': .25, 'night': 0}
 
 
 def build(name):
     {'dawn': dawn, 'noon': noon, 'dusk': dusk.build, 'night': night, 'morning': dusk.morning}[name]()
     smoke(SMOKE[name])
+    for m in bpy.data.materials:                                              # 远处树林的雾气跟着天色走
+        e = m.node_tree and m.node_tree.nodes.get('远雾')
+        if e and name in HAZE:
+            e.inputs['Color'].default_value = (*HAZE[name][0], 1)
+            e.inputs['Strength'].default_value = HAZE[name][1]

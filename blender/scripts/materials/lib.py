@@ -694,7 +694,9 @@ def haze(m, shader, far=95.0, color=(.80, .70, .56)):
     """远处的东西被雾气吃掉：按离镜头的距离往天边的颜色上靠"""
     d = m.n('ShaderNodeCameraData').outputs['View Distance']
     f = m.math('SUBTRACT', 1, m.math('EXPONENT', m.math('DIVIDE', d, -far)))
-    e = m.n('ShaderNodeEmission', {'Color': (*color, 1), 'Strength': .62}).outputs[0]
+    e = m.n('ShaderNodeEmission', {'Color': (*color, 1), 'Strength': .62})
+    e.name = '远雾'                                                            # 换时间时按名字改它的颜色
+    e = e.outputs[0]
     ray = m.n('ShaderNodeLightPath').outputs['Is Camera Ray']
     return m.n('ShaderNodeMixShader', {0: m.math('MULTIPLY', f, ray), 1: shader, 2: e}).outputs[0]
 
