@@ -14,3 +14,7 @@
 `tools/make_prints.py` 画的（自己画的，没有版权问题）：炕席 mat、缎子被面 satin、印花布 floral、搪瓷盆 basin_*、钟面 dial、喜鹊登梅 magpie、牡丹 peony、喜字 xi、描金 gold、面粉袋 flour、栏板字 shifeng。
 `tools/make_couplets.py` 画的：春联、福字、天地神位、粮缸红纸 grain_0…9。
 里屋的三张挂历直接用 `assets/west-room-inner/calendars/` 里的照片（用户提供）。
+
+人体（`human/`，不进仓库，用 `python tools/fetch_humans.py` 下载）：MakeHuman 的人体底模 hm08、变形目标、骨架权重、五张皮肤贴图，MakeHuman 官方以 CC0 发布；取自 PyPI `makehuman` 1.3.2 和 npm `makehuman-data` 0.0.2（这个旧 npm 包的底模文件里还写着更早的 AGPL3 说明，同一份底模官方后来改成了 CC0）。第三方署名的衣服、头发都没有用。
+脸是用变形目标调出来的，不照着谁的照片；衣服、头发、鞋、大黄、猪、鸡都是本项目自己做的。
+`blender/assets/people/*.npz` 是 `characters/bake.py` 布料模拟的结果。

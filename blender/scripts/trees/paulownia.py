@@ -68,6 +68,9 @@ def skeleton(rng, height, crown, fork=3.7):
             p = p + d * L / n
             path.append(p)
             rad.append(r + (end - r) * (i + 1) / n)
+        if lv == 1:                                                      # 大枝根部粗，和树干长成一体
+            s = np.linspace(0, L, n + 1)
+            rad = list(np.array(rad) + .075 * np.exp(-s / .30))
         out.append((np.array(path), np.array(rad), lv))
         if lv >= 4:
             tips.append((path[-1], d))
@@ -104,7 +107,9 @@ def trunk_mesh(path, r0, fine):
     z = path[:, 2]
     nz = int((z[-1]) / (.007 if fine else .05))
     ns = 270 if fine else 40
-    zi = np.linspace(-.08, z[-1], nz)
+    top = z[-1]
+    zi = np.linspace(-.08, top + .34, nz + int(nz * .34 / top))                    # 树杈里头收成一个圆包
+    nz = len(zi)
     pth = np.stack([np.interp(zi, z, path[:, 0]), np.interp(zi, z, path[:, 1]), zi], -1)
     a = np.linspace(0, 2 * np.pi, ns, endpoint=False)
     A, Z = np.meshgrid(a, zi, indexing='ij')
@@ -114,6 +119,7 @@ def trunk_mesh(path, r0, fine):
     u, v = A * r0 / 1.0, Z
     if fine:
         r = r + .024 * (sample('polyhaven/bark_brown_01_disp.jpg', u / .95, v / 1.25) - .5)
+    r = r * np.sqrt(np.clip(1 - np.clip((Z - top + .10) / .44, 0, 1) ** 2, .0004, 1))
     P = np.stack([pth[None, :, 0] + r * np.cos(A), pth[None, :, 1] + r * np.sin(A), Z], -1)
     # 接缝处多一列，UV 才不会倒卷
     P = np.concatenate([P, P[:1]])

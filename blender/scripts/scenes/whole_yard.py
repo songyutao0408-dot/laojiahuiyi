@@ -32,6 +32,13 @@ SHOTS = {
     'backyard': ((-1.9, 1.45, 3.5), (.4, .95, 7.0), 25, (1920, 1280), 8),
     'impatiens': ((4.75, .85, -2.2), (5.3, .42, -3.7), 48, (1200, 1500), 4),
     'yard_east': ((-3.4, 1.55, .55), (3.4, 1.2, -1.9), 24, (1920, 1280), 0),
+    'father': ((-1.75, 1.35, 2.15), (-1.28, .95, -.28), 50, (1200, 1500), 4),
+    'mother': ((1.55, 1.05, 1.35), (.33, .48, -.05), 45, (1600, 1200), 5.6),
+    'girl': ((-4.75, 1.35, .55), (-5.75, .62, -.95), 32, (1600, 1200), 5.6, 4.0),
+    'swing_boys': ((.95, 1.05, 5.65), (3.05, .82, 3.75), 40, (1600, 1200), 5.6),
+    'pigs': ((4.75, 1.65, 3.55), (6.25, .45, 4.7), 26, (1600, 1200), 8),
+    'rooster': ((5.35, 1.75, .35), (7.3, 2.5, 1.2), 60, (1200, 1200), 5.6),
+    'chicks': ((1.25, .42, 1.95), (.95, .08, 1.05), 45, (1600, 1200), 4),
     'tricycle': ((1.55, 1.45, 6.1), (-.75, .72, 2.85), 38, (1920, 1280), 8),
     'tricycle_front': ((2.75, 1.25, 4.3), (.1, .75, 2.9), 40, (1600, 1200), 5.6),
     'tricycle_wheel': ((.75, .75, 4.6), (.45, .5, 2.9), 50, (1200, 1000), 5.6),
@@ -57,10 +64,11 @@ SHOTS = {
     'candle_top': ((-.05, 1.95, -5.55), (.05, 1.02, -4.45), 34, (1600, 1200), 4, 6.2),
     'toilet': ((2.7, 1.7, 5.2), (5.6, .7, 6.9), 28, (1600, 1067), 8),
 }
-PARTS = ('house', 'west', 'east', 'kitchen', 'hearth', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
+PARTS = ('house', 'west', 'east', 'kitchen', 'hearth', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars', 'family', 'animals')
 
 
 def build(parts, light='dusk'):
+    from characters import family
     from buildings import earth_walls, kitchen, north_house, south_side
     from ground import yard_ground
     from garden import backyard, vegetables
@@ -77,6 +85,7 @@ def build(parts, light='dusk'):
         'pomegranate': pomegranate.build, 'jujube': jujube.build, 'well': well.build, 'garden': vegetables.build,
         'backyard': backyard.build, 'outside': outside.build,
         'cars': lambda: (tricycle.build(), bicycle.build()),
+        'family': family.people, 'animals': family.animals,
         'trees': lambda: (paulownia.build(0, density=1.1), paulownia.build(1, fine=False, density=1.1, fallen=0, seed=9)),
     }
     for p in parts:
