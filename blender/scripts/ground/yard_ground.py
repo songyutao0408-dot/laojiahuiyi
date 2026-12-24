@@ -1,5 +1,6 @@
 """裸露的黄土地：近处细网格真起伏，散着碎土粒、麦秸、泡桐落叶。"""
 import math
+import os
 
 import numpy as np
 
@@ -99,3 +100,17 @@ def build(near=(-5.2, 1.6, -1.6, 3.35)):
     rng = np.random.default_rng(3)
     crumbs(col, rng, (x0, x1, y0, y1 - .25), 5200)
     straw(col, rng, (x0, x1, y0, y1 - .3), 260)
+
+
+def build_yard(fine=None):
+    """整个院子的地面：院里细、院外粗。"""
+    col = collection('地面')
+    mat = lib.ground()
+    x0, x1, y0, y1 = -7.45, 7.45, -8.9, 3.95
+    fine = fine or float(os.environ.get('GROUND', .012))           # 看草图时 GROUND=.03，快
+    patch('黄土地_院里', x0, x1, y0, y1, fine, mat, col)
+    patch('黄土地_院边', -16, 16, -18, 14, .06, mat, col, drop=(x0 + .06, x1 - .06, y0 + .06, y1 - .06))
+    patch('黄土地_院外', -90, 90, -90, 90, .8, mat, col, drop=(-15.2, 15.2, -17.2, 13.2))
+    rng = np.random.default_rng(3)
+    crumbs(col, rng, (-7.0, 7.0, -8.5, 3.0), 15000)
+    straw(col, rng, (-7.0, 7.0, -8.5, 3.0), 900)

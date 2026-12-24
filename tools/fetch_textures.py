@@ -20,6 +20,12 @@ POLYHAVEN = {
     'rough_wood': ['diff', 'disp', 'rough'],        # 旧木头的纹理
     'brown_planks_09': ['diff'],                    # 木板颜色
     'bark_brown_01': ['diff', 'disp', 'rough'],     # 泡桐树皮
+    'excavated_soil_wall': ['diff', 'disp'],        # 夯土墙
+    'clay_plaster': ['diff', 'disp'],               # 抹的泥灰
+    'brown_mud_02': ['diff', 'disp'],               # 猪圈的烂泥
+    'rusty_metal_03': ['diff', 'disp'],             # 铁锈
+    'rock_surface': ['diff', 'disp'],               # 青石
+    'hessian_230': ['diff', 'disp'],                # 粗布、麻袋
 }
 RES = '2k'
 FONT = 'https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf'

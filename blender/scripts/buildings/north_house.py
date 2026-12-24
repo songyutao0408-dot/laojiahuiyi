@@ -9,6 +9,8 @@ import numpy as np
 
 from core.util import (LAYOUT, box, collection, fbm, grid_faces, grid_normals, mesh, noise, obj, rounded_box,
                        smooth, yard)
+from buildings.doors import paper, plank_door
+from core.shapes import Bricks, frame, rbox
 from materials import lib
 
 H = LAYOUT['NORTH_HOUSE']
@@ -65,7 +67,8 @@ def wall():
         header = row % 2 == 1                                     # 一顺一丁
         L = BW if header else BL
         x = x0 - (L / 2 if row % 4 == 2 else (.0625 if header else 0))
-        segs = [(x0, x1)]
+        cut = BW + JOINT if row % 2 else 0                        # 墙角和山墙咬槎
+        segs = [(x0 + cut, x1 - cut)]
         for a, b, z0, z1, _ in blocks:
             if z + BH > z0 + .012 and z < z1 - .012:
                 segs = [s for p, q in segs for s in ((p, min(q, a)), (max(p, b), q)) if s[1] - s[0] > .02]
@@ -194,7 +197,7 @@ def steps(fine=(-4.5, .6)):
         return X, P
 
     shell(fine[0], fine[1], .0062)
-    shell(fine[1], x1, .014)
+    shell(fine[1], x1, .009)
 
     # 掉皮底下的砖
     rng = np.random.default_rng(12)
@@ -237,98 +240,27 @@ def plank(name, w, h, t, seed, mat, col, loc, rot=(0, 0, 0), res=.012, chips=2, 
     return o
 
 
-def paper_strip(name, img, w, h, col, loc, rot=(0, 0, 0), curl=.03, seed=0, joints=True, parent=None):
-    """红纸：糊在砖上的跟着砖缝微微凹，边角翘起来。朝 -y。"""
-    nx, nz = max(24, int(w / .006)), max(24, int(h / .006))
-    U, V = np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, nz), indexing='ij')
-    X, Z = (U - .5) * w, (V - .5) * h
-    P = np.stack([X, np.zeros_like(X), Z], -1)
-    q = P + seed * 11.3
-    Y = -.004 - .0022 * (fbm(q, 9, 4, seed) + .6)
-    if joints:
-        zz = (loc[2] + Z) % ROW
-        Y += .0028 * np.exp(-((zz - BH - JOINT / 2) / .006) ** 2)
-    cor = np.maximum(smooth(.72, 1.02, np.abs(U - .5) * 2 * .55 + (1 - V) * .5),
-                     .5 * smooth(.8, 1.05, np.abs(U - .5) * 2 * .5 + V * .5))
-    lift = cor * smooth(-.35, .35, noise(q, 4.0, seed + 3))
-    Y -= curl * lift ** 2
-    P[..., 1] = Y
-    P[..., 2] += lift ** 2 * curl * .5 * np.where(V < .5, 1, -1)
-    o = obj(name, mesh(name, P, grid_faces(nx, nz), np.stack([U, V], -1)), lib.paper(name, img), col, loc, rot)
-    if parent:
-        o.parent = parent
-    return o
+def door(i, angles, fu):
+    """两间屋的门都一样：老式木板门，向屋里开着。"""
+    r = H['rooms'][i]
+    col = collection(r['name'] + '_门')
+    d = r['door']
+    f = frame(r['name'] + '门口', col, (d['x'], FACE, 0))
+    plank_door(col, f, d['width'], d['height'], FLOOR, H['wall'] + .01, angles, fu, seed=200 + i * 100)
 
 
-def door(angles=(62, 15)):
-    """西北屋的木板门：两扇竖木板，向屋里开着。angles: 左扇、右扇开的角度。"""
-    col = collection('西北屋_门')
-    d = H['rooms'][0]['door']
-    cx, w, h = d['x'], d['width'], d['height']
-    x0, x1, z0, z1 = cx - w / 2, cx + w / 2, FLOOR, FLOOR + h
-    old = lib.wood('门板_桐油', lib.lin(142, 98, 52), lib.lin(44, 28, 17), 1.0, .55, grime=(FLOOR + .1, FLOOR + 1.25), gloss=.12)
-    frame = lib.wood('门框', lib.lin(112, 78, 48), lib.lin(40, 27, 18), 1.1, .7, grime=(FLOOR - .1, FLOOR + .6))
-    iron = lib.plain('旧铁', lib.lin(62, 46, 38), .6, Metallic=.5)
-    # 框、门槛
-    fw, fy = .06, FACE + .10
-    for i, x in enumerate((x0 + fw / 2, x1 - fw / 2)):
-        plank('门框', fw, h, .09, 200 + i, frame, col, (x, fy, z0 + h / 2), chips=5)
-    plank('门框上', .07, w, .09, 203, frame, col, (cx, fy, z1 - .035), horizontal=True, chips=4)
-    plank('门槛', .075, w - 2 * fw, .07, 204, frame, col, (cx, fy, z0 + .036), horizontal=True, chips=8)
-    # 门洞里侧抹的灰
-    lw = lib.limewash('门洞抹灰')
-    for x, s in ((x0, -1), (x1, 1)):
-        box('门洞侧', *sorted((x, x + s * .02)), FACE + .145, FACE + H['wall'] + .01, z0, z1, lw, col)
-    lz0, lz1 = z0 + .078, z1 - .078
-    LH, LW = lz1 - lz0, (w - 2 * fw) / 2 - .003
-    rng = np.random.default_rng(4)
-    for k, (hx, sgn, ang) in enumerate(((x0 + fw + .001, 1, angles[0]), (x1 - fw - .001, -1, angles[1]))):
-        piv = bpy.data.objects.new('门轴_' + ('左' if k == 0 else '右'), None)
-        piv.location = (hx, fy + .02, lz0)
-        piv.rotation_euler[2] = math.radians(ang) * sgn
-        col.objects.link(piv)
-        ws = rng.uniform(.8, 1.25, 4)
-        ws = ws / ws.sum() * LW
-        x = 0
-        for j, pw in enumerate(ws):
-            plank('门板', pw - .0035, LH - rng.uniform(0, .012), .03, 210 + k * 10 + j, old, col,
-                  (sgn * (x + pw / 2), rng.normal(0, .0015), LH / 2 + rng.normal(0, .002)),
-                  (0, 0, rng.normal(0, .012)), parent=piv, res=.010, chips=3)
-            x += pw
-        for zz in (.38, LH - .36):                                 # 里面两道横穿带
-            plank('横穿带', .06, LW - .03, .03, 240 + k * 4 + int(zz), frame, col, (sgn * LW / 2, .029, zz), horizontal=True, parent=piv)
-        # 钉帽
-        x = 0
-        for pw in ws:
-            for zz in (.38, LH - .36):
-                for dx in (-.25, .25):
-                    P, F, U = rounded_box((.009, .005, .009), .0025, r=.0024, rough=.0003)
-                    obj('钉帽', mesh('钉帽', P, F, U), iron, col,
-                        (sgn * (x + pw * (.5 + dx)), -.0165, zz + rng.normal(0, .006))).parent = piv
-            x += pw
-        # 铁门鼻
-        ring = sgn * (LW - .05)
-        P, F, U = rounded_box((.035, .004, .075), .004, r=.0018, rough=.0004)
-        obj('门鼻垫', mesh('门鼻垫', P, F, U), iron, col, (ring, -.017, LH * .52)).parent = piv
-        a = np.linspace(0, 2 * np.pi, 33)[:-1]
-        b = np.linspace(0, 2 * np.pi, 11)
-        A, B = np.meshgrid(a, b, indexing='ij')
-        P = np.stack([(.026 + .0035 * np.cos(B)) * np.sin(A), .0035 * np.sin(B), (.026 + .0035 * np.cos(B)) * np.cos(A)], -1)
-        o = obj('门环', mesh('门环', P, grid_faces(32, 11, wrap_u=True)), iron, col, (ring, -.024, LH * .52 - .02), (.12, 0, 0))
-        o.parent = piv
-        paper_strip(f'倒福{k}', f'painted/fu_{k + 1}.png', .27, .27, col, (sgn * LW * .5, -.0165, LH * .66),
-                    (0, math.radians(rng.uniform(-3, 3)), 0), curl=.02, seed=k + 20, joints=False, parent=piv)
-
-
-def couplets():
-    col = collection('西北屋_春联')
-    d = H['rooms'][0]['door']
-    x0, x1, z1 = d['x'] - d['width'] / 2, d['x'] + d['width'] / 2, FLOOR + d['height']
-    h, w = 1.45, .17
+def couplets(i, tag):
+    """上联贴在右边（东），下联贴在左边"""
+    r = H['rooms'][i]
+    col = collection(r['name'] + '_春联')
+    d = r['door']
+    f = frame(r['name'] + '春联', col, (d['x'], FACE, 0))
+    z1, h, w, hw = FLOOR + d['height'], 1.45, .17, d['width'] / 2
     zc = z1 - .02 - h / 2
-    paper_strip('上联', 'painted/west_right.png', w, h, col, (x1 + .125, FACE, zc), (0, .006, 0), seed=1, curl=.05)
-    paper_strip('下联', 'painted/west_left.png', w, h, col, (x0 - .125, FACE, zc - .012), (0, -.008, 0), seed=2, curl=.05)
-    paper_strip('横批', 'painted/west_top.png', .68, .18, col, (d['x'] + .01, FACE - .002, z1 + LINTEL_H + .115), (0, .01, 0), seed=3, curl=.035)
+    s = i * 10
+    paper(tag + '上联', f'painted/{tag}_right.png', w, h, col, f, (hw + .125, 0, zc), (0, .006, 0), seed=1 + s, curl=.05)
+    paper(tag + '下联', f'painted/{tag}_left.png', w, h, col, f, (-hw - .125, 0, zc - .012), (0, -.008, 0), seed=2 + s, curl=.05)
+    paper(tag + '横批', f'painted/{tag}_top.png', .68, .18, col, f, (.01, -.002, z1 + LINTEL_H + .115), (0, .01, 0), seed=3 + s, curl=.035)
 
 
 def window(op, inner=False):
@@ -375,10 +307,10 @@ def interior_west():
     px = W['partition']['x'] - W['partition']['thickness'] / 2
     wash = lib.limewash('旧大白', FLOOR + W['dado'])
     y0, y1 = Y(D), Y(0)
-    box('北墙', X(-.24), X(px + .24), y1, y1 + .24, 0, top, wash, col)
-    box('西墙', X(-.24), X(0), y0, y1, 0, top, wash, col)
+    box('北墙', X(-.18), X(px + .24), y1, y1 + .18, 0, top, wash, col)
+    box('西墙', X(-.18), X(0), y0, y1, 0, top, wash, col)
     box('隔墙', X(px), X(px + .24), y0, y1, 0, top, wash, col)
-    box('顶棚', X(-.24), X(px + .24), y0 - .2, y1 + .24, top, top + .15, lib.limewash('顶棚白灰'), col)
+    box('顶棚', X(-.18), X(px + .24), y0 - .18, y1 + .18, top, top + .15, lib.limewash('顶棚白灰'), col)
     # 南墙里面
     for a, b in ((X(0), -6.4), (-5.2, -4.2), (-3.3, X(px))):
         box('南墙里', a, b, y0 - .004, y0 + .004, FLOOR, top, wash, col)
@@ -438,22 +370,123 @@ def shell():
     m = lib.plain('屋顶灰', lib.lin(120, 112, 100))
     r = H['rect']
     yb = yard(0, 0, r['z0'])[1]
-    box('屋顶', r['x0'], r['x1'], FACE + .02, yb, H['height'] - .12, H['height'], m, col)
-    box('后墙', r['x0'], r['x1'], yb - .02, yb, 0, H['height'], m, col)
-    box('东墙', r['x1'] - .24, r['x1'], FACE + .02, yb, 0, H['height'], m, col)
-    box('东屋地', 1.5, r['x1'], FACE + .1, yb, 0, FLOOR, m, col)
+    box('屋顶', r['x0'] + .05, r['x1'] - .05, FACE + .05, yb - .05, H['height'] - .12, H['height'] - .06, m, col)
+    box('东屋地', 1.5, r['x1'] - .06, FACE + .1, yb - .06, 0, FLOOR, m, col)
     # 里屋和东屋的隔断，免得窗户透出天光
-    box('里屋后', -1.5, r['x1'], FACE + 2.6, FACE + 2.65, 0, H['height'], lib.limewash('里屋白灰'), col)
+    box('里屋后', -1.5, r['x1'] - .06, FACE + 2.6, FACE + 2.65, 0, H['height'], lib.limewash('里屋白灰'), col)
+
+
+def other_faces():
+    """东、西山墙和后墙：环绕着看的时候也是真砖。屋顶上女儿墙的里侧、屋面也做出来。"""
+    col = collection('北屋_山墙屋顶')
+    r = H['rect']
+    top = H['height'] + H['parapet']
+    B = Bricks(lib.old_brick('山墙砖'), lib.mortar('山墙灰缝'), seed=3)
+    yb = -r['z0']
+    D = yb - FACE
+    e = frame('东山墙', col, (r['x1'], FACE, 0), 90)
+    w = frame('西山墙', col, (r['x0'], yb, 0), -90)
+    n = frame('后墙', col, (r['x1'], yb, 0), 180)
+    B.wall(col, e, D, top, mortar_res=.03, toothed=(0, 0))
+    B.wall(col, w, D, top, mortar_res=.03, toothed=(0, 0))
+    B.wall(col, n, r['x1'] - r['x0'], top, mortar_res=.04, toothed=(1, 1))
+    core = lib.plain('山墙心', lib.lin(120, 100, 84))
+    for f, L in ((e, D), (w, D), (n, r['x1'] - r['x0'])):
+        B.core(col, f, L, top - .01, [], H['wall'], core)
+    # 女儿墙顶上一皮压顶、屋面抹的灰土
+    cap = lib.roof_slab('女儿墙压顶')
+    L = r['x1'] - r['x0']
+    for f, l, m in ((frame('前檐', col, (r['x0'], FACE, 0), 0), L, 1), (n, L, 2), (e, D, 3), (w, D, 4)):
+        rbox('压顶', (l + .05, .30, .05), cap, col, f, (l / 2, .125, top + .022), res=.03, r=.012, seed=m, rough=.004, chips=14, chip_size=.05, big=.006)
+    rbox('屋面', (L - .4, D - .4, .1), cap, col, None, (0, (FACE + yb) / 2, H['height'] - .05), res=.05, r=.01, seed=9, rough=.004, big=.01)
+
+
+def shrine():
+    """天地神位：连通台阶最上一级、两屋中间墙根下。砖砌抹石灰，小青瓦檐，龛里红纸，前面香炉插三炷香。"""
+    col = collection('天地神位')
+    s = H['shrine']
+    w, d, h = s['width'], s['depth'], s['height']
+    f = frame('神位', col, (s['x'], FACE - .002, FLOOR))
+    lm = lib.lime('神龛石灰', dirt=.8)
+    y = -d / 2
+    bz, nz1, nw = .30, .86, .34                                  # 座高、龛口顶、龛口宽
+    # 砖胎外头抹的一层石灰：几块先摆好，再融成一整张皮，没有拼缝
+    from core.shapes import Merge
+    g = Merge()
+
+    def block(size, loc, r, seed):
+        P, F, _ = rounded_box(size, .02, r=r, seed=seed, rough=.001, big=.006)
+        g.add(P + np.array(loc), F)
+    block((w + .06, d + .04, bz + .02), (0, y - .01, bz / 2 - .01), .014, 1)
+    sw = (w - nw) / 2
+    for i, x in enumerate((-(nw + sw) / 2, (nw + sw) / 2)):
+        block((sw, d, nz1 - bz + .08), (x, y, (bz + nz1) / 2), .010, 2 + i)
+    block((w, d, h - nz1 - .15), (0, y, (nz1 + h - .15) / 2), .010, 5)
+    block((nw + .04, .04, nz1 - bz + .08), (0, -.02, (bz + nz1) / 2), .004, 6)
+    n = 16                                                       # 龛口两角的小券：一段厚圆弧，外半截埋在边墙里
+    tt = np.linspace(-.05, math.pi / 2 + .05, n)
+    for sg in (1, -1):
+        cx, cz, r = -nw / 2 + .095, nz1 - .095, .095
+        ring = [np.stack([sg * (cx - k * np.cos(tt)), np.full(n, yy), cz + k * np.sin(tt)], -1) for k, yy in ((r, -d + .002), (r * 1.62, -d + .002), (r * 1.62, -.02), (r, -.02))]
+        V = np.stack(ring + ring[:1], 1)
+        F = np.concatenate([grid_faces(n, 5), [[3, 2, 1, 0]], [[(n - 1) * 5 + q for q in (0, 1, 2, 3)]]])
+        g.add(V, F if sg < 0 else F[:, ::-1])
+    o = obj('神龛', g.mesh('神龛'), lm, col)
+    o.parent = f
+    md = o.modifiers.new('融合', 'REMESH')
+    md.mode, md.voxel_size, md.use_smooth_shade = 'VOXEL', .0055, True
+    md = o.modifiers.new('抹平', 'SMOOTH')
+    md.factor, md.iterations = .5, 4
+    paper('神位红纸', 'painted/shrine.png', .17, .43, col, f, (0, -.050, bz + .27), curl=.02, seed=9, joints=False)
+    # 小青瓦檐：一垄垄仰合瓦
+    tile = lib.bluestone('小青瓦')
+    rz = h - .15
+    for k in range(11):
+        x = -w / 2 - .03 + (k + .5) * (w + .06) / 11
+        for j in range(5):
+            up = k % 2
+            a = np.linspace(-1.15, 1.15, 9)
+            L = np.linspace(0, .12, 5)
+            A, T = np.meshgrid(a, L, indexing='ij')
+            sgn = 1 if up else -1
+            R = .037
+            P0 = np.stack([R * np.sin(A), T, sgn * (R * np.cos(A) - R * .7)], -1)
+            V = np.concatenate([P0.reshape(-1, 3), (P0 + [0, 0, -.010]).reshape(-1, 3)])
+            F0 = grid_faces(9, 5)
+            m = P0.reshape(-1, 3).shape[0]
+            rim = [[q * 5, (q + 1) * 5, (q + 1) * 5 + m, q * 5 + m] for q in range(8)]
+            F1 = np.concatenate([F0, F0[:, ::-1] + m, np.array(rim)])
+            o = obj('瓦', mesh('瓦', V, F1), tile, col, (x + .002 * math.sin(k * 5 + j * 9), -d - .07 + j * .078, rz + .026 + j * .030 + (.024 if up else 0)),
+                    (math.radians(12 + 2 * math.sin(k * 3 + j)), .05 * math.sin(k * 4 + j * 5), math.sin(k * 7 + j * 3) * .06))
+            o.parent = f
+    rbox('瓦脊', (w + .1, .07, .06), lm, col, f, (0, -.03, h + .03), res=.012, r=.018, seed=8, rough=.003, chips=5)
+    rbox('檐板', (w + .05, .26, .03), lm, col, f, (0, -d + .06, rz + .005), rot=(math.radians(20), 0, 0), res=.012, r=.006, seed=11, rough=.002)
+    # 香炉和三炷香
+    from core.shapes import lathe, tube
+    P, F, U, A, Z = lathe([(0, .008), (.03, .006), (.045, .015), (.055, .04), (.05, .062), (.056, .07), (.05, .072), (.046, .06), (0, .056)], 80, 48, .001)
+    o = obj('香炉', mesh('香炉', P, F, U, attrs={'glaze': np.ones(P.shape[:2])}), lib.glazed_jar('香炉釉'), col, (0, -d + .10, bz + .002))
+    o.parent = f
+    inc, red = lib.plain('香', lib.lin(150, 96, 60)), lib.plain('香签', lib.lin(150, 34, 34))
+    for i, (dx, L) in enumerate(((-.014, .17), (0, .2), (.014, .15))):
+        P, F, U = tube([(0, 0, .05), (dx * .5, 0, .05 + L)], .0017, 6)
+        for z0, z1, m in ((.05, .09, red), (.09, .05 + L, inc)):
+            P, F, U = tube([(dx + dx * .5 * (z - .05) / L, 0, z) for z in (z0, z1)], .0017, 6)
+            o = obj('香', mesh('香', P, F, U), m, col, (0, -d + .10, bz + .002))
+            o.parent = f
 
 
 def build():
     wall()
     plinth()
     steps()
-    door()
-    couplets()
+    door(0, (62, 15), ('fu_1', 'fu_2'))
+    door(1, (20, 58), ('fu_3', 'fu_4'))
+    couplets(0, 'west')
+    couplets(1, 'east')
     for op in openings():
         if op[4] == 'window':
             window(op)
     interior_west()
     shell()
+    other_faces()
+    shrine()

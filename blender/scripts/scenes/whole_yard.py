@@ -1,0 +1,113 @@
+"""整个院子的总场景。
+
+  python blender/scripts/scenes/whole_yard.py --shot kitchen --samples 20 --scale 40
+  python blender/scripts/scenes/whole_yard.py --shot kitchen --parts kitchen,ground      # 只建一部分，看得快
+  python blender/scripts/scenes/whole_yard.py --save blender/samples/yard.blend
+"""
+import argparse
+import pathlib
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
+
+# 机位：院子坐标 (x, y, z) → 看向；焦距 mm；画幅；光圈（0 = 不虚）
+SHOTS = {
+    'overview': ((15.5, 13.5, 18.5), (-.2, .4, .6), 42, (1920, 1280), 0),
+    'kitchen': ((-.55, 1.35, 2.3), (-4.5, 1.12, .55), 30, (1920, 1280), 8),
+    'kitchen_wall': ((-2.45, 1.2, 2.75), (-4.45, .82, 1.95), 34, (1600, 1200), 5.6),
+    'gate_in': ((-6.85, 1.3, 6.5), (-3.45, 1.22, 6.5), 21, (1920, 1280), 8),
+    'gate_out': ((-10.5, 1.42, 7.35), (-5.2, 1.18, 6.35), 27, (1920, 1280), 8),
+    'mural': ((-5.35, 1.3, 7.15), (-3.45, 1.32, 6.55), 32, (1600, 1200), 5.6),
+    'gate': ((-3.9, 1.45, 4.55), (-7.2, 1.02, 6.75), 26, (1920, 1280), 8),
+    'pigpen': ((3.55, 2.0, 2.75), (6.3, .55, 4.75), 28, (1920, 1280), 8),
+    'shrine': ((2.05, 1.35, -2.1), (1.5, 1.02, -4.0), 40, (1200, 1500), 5.6),
+    'toilet': ((2.7, 1.7, 5.2), (5.6, .7, 6.9), 28, (1600, 1067), 8),
+}
+PARTS = ('house', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat')
+
+
+def build(parts, light='dusk'):
+    from buildings import earth_walls, kitchen, north_house, south_side
+    from ground import yard_ground
+    from trees import paulownia
+    from yard import water_vat
+    from lighting import dusk
+    jobs = {
+        'house': north_house.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
+        'ground': yard_ground.build_yard, 'vat': water_vat.build,
+        'trees': lambda: (paulownia.build(0, density=.75), paulownia.build(1, fine=False, density=.75, fallen=0, seed=9)),
+    }
+    for p in parts:
+        t = time.time()
+        jobs[p]()
+        print(f'  {p} {time.time() - t:.0f}s', flush=True)
+    dusk.morning() if light == 'morning' else dusk.build()
+
+
+def setup(a):
+    sc = bpy.context.scene
+    r, c = sc.render, sc.cycles
+    r.engine = 'CYCLES'
+    c.device, c.samples = 'CPU', a.samples
+    c.use_adaptive_sampling, c.adaptive_threshold = True, .015
+    c.use_denoising, c.denoiser = True, 'OPENIMAGEDENOISE'
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 7, 4, 3
+    c.transparent_max_bounces, c.sample_clamp_indirect = 12, 6
+    if a.threads:
+        r.threads_mode, r.threads = 'FIXED', a.threads
+    from core.util import yard
+    cams = {}
+    for n, (p, t, f, res, stop) in SHOTS.items():
+        cam = bpy.data.objects.new('机位_' + n, bpy.data.cameras.new(n))
+        p, t = Vector(yard(*p)), Vector(yard(*t))
+        cam.location = p
+        cam.rotation_euler = (t - p).to_track_quat('-Z', 'Y').to_euler()
+        cam.data.lens, cam.data.clip_start, cam.data.clip_end = f, .05, 400
+        if stop:
+            cam.data.dof.use_dof = True
+            cam.data.dof.focus_distance = (t - p).length
+            cam.data.dof.aperture_fstop = stop
+        sc.collection.objects.link(cam)
+        cams[n] = cam
+    return cams
+
+
+def main():
+    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--shot', default='kitchen')
+    ap.add_argument('--parts', default='all')
+    ap.add_argument('--samples', type=int, default=64)
+    ap.add_argument('--scale', type=int, default=50)
+    ap.add_argument('--out', default='renders/draft')
+    ap.add_argument('--light', default='dusk', help='dusk 傍晚 / morning 早晨')
+    ap.add_argument('--save')
+    ap.add_argument('--threads', type=int, default=0)
+    a = ap.parse_args(argv)
+    t0 = time.time()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    build(PARTS if a.parts == 'all' else a.parts.split(','), a.light)
+    cams = setup(a)
+    sc = bpy.context.scene
+    print(f'建模 {time.time() - t0:.0f}s，物体 {len(sc.objects)}', flush=True)
+    if a.save:
+        sc.camera = cams[a.shot.split(',')[0]]
+        p = pathlib.Path(a.save).resolve()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(p), compress=True, relative_remap=True)
+        print('存好', p)
+        return
+    for s in a.shot.split(','):
+        sc.camera = cams[s]
+        sc.render.resolution_x, sc.render.resolution_y = SHOTS[s][3]
+        sc.render.resolution_percentage = a.scale
+        sc.render.filepath = str(pathlib.Path(a.out).resolve() / f'{s}.png')
+        t1 = time.time()
+        bpy.ops.render.render(write_still=True)
+        print(f'{s} 渲染 {time.time() - t1:.0f}s', flush=True)
+
+
+main()

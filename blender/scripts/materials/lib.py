@@ -151,7 +151,7 @@ def weather(m, c, p, ground=0.0):
     return m.mix(m.math('MULTIPLY', m.step(m.noise(p, 26, 5, .7), .6, .74), .45), c, lin(96, 78, 66))
 
 
-def old_brick(name='旧红砖', ground=0.0, stain=True):
+def old_brick(name='旧红砖', ground=0.0, stain=True, pale=0.0, extra=None, tone=None):
     """很淡的旧红砖：每块颜色不一样，带泛碱、浮土、溅的泥点、起皮。"""
     m = M(name)
     p = m.pos()
@@ -166,17 +166,25 @@ def old_brick(name='旧红砖', ground=0.0, stain=True):
     c = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 60, 3), .6, .75), .6), c, lin(84, 58, 50))  # 黑点
     if stain:
         c = weather(m, c, p, ground)
+    if pale:
+        c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 2.4, 6, .65), .3, .65), pale), c, lin(206, 178, 152))
+    if tone:
+        c = m.mix(1.0, c, tone, 'MULTIPLY')
+    if extra:
+        c = extra(m, c, p)
     h = m.math('ADD', m.math('MULTIPLY', m.tex(P + 'cracked_red_ground_disp.jpg', q, .35, color=False), .7),
                m.math('MULTIPLY', m.noise(q, 90, 6, .7), .5))
     return m.done(m.bsdf(c, .92, m.bump(h, .0035, .9), **{'Specular_IOR_Level': .25}))
 
 
-def mortar(name='砖缝灰'):
+def mortar(name='砖缝灰', extra=None):
     m = M(name)
     p = m.pos()
     c = m.hsv(m.tex(P + 'scuffed_cement_diff.jpg', p, .8), s=.55, v=1.75)
     c = m.mix(m.step(m.noise(p, 2.2, 5), .42, .68), c, lin(150, 132, 112))
     c = weather(m, c, p)
+    if extra:
+        c = extra(m, c, p)
     h = m.math('ADD', m.tex(P + 'scuffed_cement_disp.jpg', p, .5, color=False), m.noise(p, 160, 4, .7))
     return m.done(m.bsdf(c, .95, m.bump(h, .003), **{'Specular_IOR_Level': .2}))
 
@@ -325,13 +333,13 @@ def leaf(name, a, b, dry=False):
     return m.done(m.n('ShaderNodeMixShader', {0: .42 if not dry else .2, 1: b1, 2: tl}).outputs[0])
 
 
-def glazed_jar(name='粗陶水缸'):
+def glazed_jar(name='粗陶水缸', dark=None, mid=None, rough=.2):
     """'glaze' 属性：1 挂釉、0 露胎。"""
     m = M(name)
     p = m.pos()
     q = m.obj()
     gl = m.step(m.attr('glaze'), .42, .58)
-    g = m.mix(m.step(m.noise(q, 7, 6, .65), .35, .7), lin(34, 20, 14), lin(84, 48, 28))
+    g = m.mix(m.step(m.noise(q, 7, 6, .65), .35, .7), dark or lin(34, 20, 14), mid or lin(84, 48, 28))
     g = m.mix(m.math('MULTIPLY', m.step(m.noise(m.map(q, (10, 10, 1.1)), 2.4, 5), .5, .7), .6), g, lin(128, 82, 44))
     g = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 55, 4), .62, .7), .5), g, lin(150, 112, 72))
     cl = m.hsv(m.tex(P + 'cracked_red_ground_diff.jpg', q, .5), s=.6, v=2.1)
@@ -340,7 +348,7 @@ def glazed_jar(name='粗陶水缸'):
     dust = m.math('MULTIPLY', m.step(m.noise(p, 4, 7, .7), .42, .72), .5)
     c = m.mix(dust, c, lin(158, 130, 96))
     c = m.mix(m.math('MULTIPLY', m.step(m.sep(p)[2], .16, .0), .7), c, lin(138, 110, 78))
-    ro = m.math('ADD', m.mix(gl, (.92,) * 3 + (1,), (.2,) * 3 + (1,)), m.math('MULTIPLY', dust, .7))
+    ro = m.math('ADD', m.mix(gl, (.92,) * 3 + (1,), (rough,) * 3 + (1,)), m.math('MULTIPLY', dust, .7))
     h = m.math('ADD', m.math('MULTIPLY', gl, .5), m.math('MULTIPLY', m.noise(q, 40, 5, .65), .5))
     return m.done(m.bsdf(c, ro, m.bump(h, .003, .8)))
 
@@ -385,3 +393,213 @@ def limewash(name='旧大白', dado=None):
         z = m.sep(p)[2]
         c = m.mix(m.step(z, dado + .004, dado - .004), c, lin(118, 112, 104))
     return m.done(m.bsdf(c, .92, m.bump(m.noise(p, 25, 6), .004)))
+
+
+# ---------------------------------------------------------------- 第一阶段：厨房、土墙、大门、影背墙、猪圈
+def kitchen_soot(m, c, p):
+    """厨房外墙：檐下被雨水和烟熏黑，一道道往下流；门头上最黑。"""
+    s = m.sep(p)
+    run = m.noise(m.map(p, (5, 5, .45)), 2.0, 6, .65)
+    k1 = m.math('MULTIPLY', m.math('MULTIPLY', m.step(s[2], 1.35, 2.2), m.step(run, .42, .66)), .72)
+    dy = m.math('ABSOLUTE', m.math('SUBTRACT', s[1], .8))
+    k2 = m.math('MULTIPLY', m.math('MULTIPLY', m.step(dy, 1.15, .15), m.step(s[2], 1.55, 2.0)), m.step(m.noise(p, 3.2, 6, .65), .28, .55))
+    k2 = m.math('MULTIPLY', k2, m.step(s[0], -4.75, -4.6))
+    return m.mix(m.math('MAXIMUM', k1, m.math('MULTIPLY', k2, .85)), c, lin(44, 35, 29))
+
+
+def chimney_soot(m, c, p):
+    z = m.sep(p)[2]
+    k = m.math('MULTIPLY', m.step(z, 2.7, 3.35), m.step(m.noise(p, 5, 6, .65), .2, .55))
+    return m.mix(m.math('MULTIPLY', k, .93), c, lin(26, 22, 20))
+
+
+def mud_plaster(name='泥灰皮', extra=None):
+    """抹的泥灰：灰黄、夹着麦秸、有裂纹；边上破口颜色浅。"""
+    m = M(name)
+    p = m.pos()
+    g = m.grey(m.tex(P + 'clay_plaster_diff.jpg', p, 1.3))
+    c = m.ramp(g, (.08, lin(118, 95, 66)), (.16, lin(160, 133, 97)), (.26, lin(184, 158, 120)))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 1.8, 7, .65, .4), .4, .66), .55), c, lin(112, 88, 62))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 7, 6, .7), .5, .72), .4), c, lin(194, 172, 136))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 19, 8, .76), .46, .66), .55), c, lin(98, 76, 53))
+    fib = m.noise(m.map(p, (60, 60, 9), rot=(.5, .3, .8)), 2.2, 3, .5)
+    c = m.mix(m.math('MULTIPLY', m.step(fib, .68, .74), .6), c, lin(222, 198, 146))
+    c = weather(m, c, p)
+    c = m.mix(m.math('MULTIPLY', m.attr('edge'), .45), c, lin(212, 190, 156))
+    c = m.mix(m.math('MULTIPLY', m.attr('crack'), .85), c, lin(62, 48, 36))
+    if extra:
+        c = extra(m, c, p)
+    h = m.math('ADD', m.tex(P + 'clay_plaster_disp.jpg', p, .8, color=False),
+               m.math('ADD', m.math('MULTIPLY', m.noise(p, 26, 9, .78), 1.4), m.math('MULTIPLY', fib, .25)))
+    return m.done(m.bsdf(c, .94, m.bump(h, .010), **{'Specular_IOR_Level': .2}))
+
+
+def rammed_earth(name='夯土墙'):
+    m = M(name)
+    p = m.pos()
+    z = m.sep(p)[2]
+    g = m.grey(m.tex(P + 'excavated_soil_wall_diff.jpg', p, 2.1))
+    c = m.ramp(g, (.03, lin(96, 72, 46)), (.10, lin(142, 111, 73)), (.18, lin(168, 136, 94)), (.3, lin(190, 160, 116)))
+    lay = m.noise(m.map(p, (.35, .35, 7.2)), 1.0, 4, .6)                     # 一版一版土，深浅不同
+    c = m.mix(.6, c, m.ramp(lay, (.32, .72), (.5, 1.0), (.68, 1.2)), 'MULTIPLY')
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(m.map(p, (4, 4, .35)), 1.8, 6, .62), .5, .7), .45), c, lin(130, 100, 66))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 1.3, 7, .62), .45, .7), .4), c, lin(184, 156, 114))
+    alk = m.math('MULTIPLY', m.step(z, .75, .15), m.step(m.noise(p, 2, 6, .65), .4, .62))
+    c = m.mix(m.math('MULTIPLY', alk, .32), c, lin(204, 186, 156))
+    c = m.mix(m.math('MULTIPLY', m.attr('deep'), .75), c, lin(96, 72, 48))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 22, 8, .75), .46, .66), .5), c, lin(108, 82, 54))
+    bits = m.step(m.noise(p, 85, 3, .5), .68, .74)
+    c = m.mix(m.math('MULTIPLY', bits, .55), c, lin(224, 206, 168))
+    h = m.math('ADD', m.tex(P + 'excavated_soil_wall_disp.jpg', p, 1.1, color=False),
+               m.math('ADD', m.math('MULTIPLY', m.noise(p, 30, 9, .78), 1.7), m.math('MULTIPLY', bits, .15)))
+    return m.done(m.bsdf(c, .96, m.bump(h, .013), **{'Specular_IOR_Level': .15}))
+
+
+def painted_rust(name='旧铁门', paint=None, keep=.5):
+    """铁皮上的漆大片掉了，露出锈，锈水往下淌。keep 越大漆剩得越多。"""
+    paint = paint or lin(38, 62, 48)
+    m = M(name)
+    p = m.pos()
+    g = m.grey(m.tex(P + 'rusty_metal_03_diff.jpg', p, .9))
+    rust = m.ramp(g, (.03, lin(48, 28, 20)), (.12, lin(98, 52, 30)), (.25, lin(140, 80, 44)), (.45, lin(170, 112, 70)))
+    rust = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 9, 6, .7), .45, .7), .6), rust, lin(70, 40, 30))
+    n = m.math('ADD', m.math('MULTIPLY', m.noise(p, 3.1, 8, .68, .6), .75), m.math('MULTIPLY', m.noise(p, 17, 6, .7), .25))
+    z = m.sep(p)[2]
+    n = m.math('ADD', n, m.math('MULTIPLY', m.step(z, .6, 0), .09))
+    e0 = .36 + .3 * keep
+    f = m.step(n, e0 + .012, e0 - .004)                                       # 1 = 还有漆
+    rim = m.math('SUBTRACT', m.step(n, e0 + .05, e0), m.step(n, e0, e0 - .03))
+    pc = m.mix(m.step(m.noise(p, 2.2, 6), .35, .7), paint, tuple(min(1, x * 1.7 + .012) for x in paint[:3]) + (1,))
+    run = m.math('MULTIPLY', m.step(m.noise(m.map(p, (16, 16, .7)), 2, 5, .6), .54, .7), .6)
+    pc = m.mix(run, pc, lin(104, 62, 38))
+    pc = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 5, 7, .7), .5, .75), .35), pc, lin(158, 134, 102))
+    c = m.mix(f, rust, pc)
+    c = m.mix(m.math('MULTIPLY', m.step(rim, .1, .8), .4), c, lin(176, 120, 76))
+    ro = m.mix(f, (.9,) * 3 + (1,), m.ramp(m.noise(p, 8, 4), (.3, .38), (.7, .62)))
+    h = m.math('ADD', m.math('MULTIPLY', f, .8), m.math('MULTIPLY', m.noise(p, 70, 6, .7), .45))
+    return m.done(m.bsdf(c, ro, m.bump(h, .0016), **{'Specular_IOR_Level': .4}))
+
+
+def roof_slab(name='水泥顶板', dark=1.0):
+    m = M(name)
+    p = m.pos()
+    c = m.mix(.6, m.hsv(m.tex(P + 'dirty_concrete_diff.jpg', p, 1.7), s=.5, v=.9), lin(206, 190, 166), 'MULTIPLY')
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 2.2, 7, .68), .38, .6), .85 * dark), c, lin(50, 45, 39))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(m.map(p, (9, 9, 1.2)), 1.6, 6, .65), .46, .62), .6 * dark), c, lin(38, 34, 30))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 6, 7, .7), .54, .68), .6), c, lin(172, 158, 134))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 3.4, 7, .7), .56, .68), .6), c, lin(92, 96, 52))       # 青苔
+    h = m.math('ADD', m.tex(P + 'dirty_concrete_disp.jpg', p, 1.0, color=False), m.noise(p, 36, 8, .74))
+    return m.done(m.bsdf(c, .94, m.bump(h, .009), **{'Specular_IOR_Level': .2}))
+
+
+def asbestos(name='石棉瓦'):
+    m = M(name)
+    p = m.pos()
+    c = m.ramp(m.noise(p, 3, 7, .65), (.3, lin(112, 108, 100)), (.55, lin(150, 146, 136)), (.72, lin(172, 168, 156)))
+    c = m.mix(m.math('MULTIPLY', m.attr('low'), .55), c, lin(74, 68, 58))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 9, 7, .72), .52, .7), .6), c, lin(84, 80, 66))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 30, 4), .62, .7), .6), c, lin(188, 180, 140))          # 地衣点子
+    return m.done(m.bsdf(c, .92, m.bump(m.noise(p, 70, 7, .72), .003), **{'Specular_IOR_Level': .2}))
+
+
+def bluestone(name='老青石'):
+    m = M(name)
+    p = m.pos()
+    g = m.grey(m.tex(P + 'rock_surface_diff.jpg', p, .9))
+    c = m.ramp(g, (.03, lin(66, 72, 76)), (.12, lin(106, 112, 114)), (.25, lin(140, 144, 142)))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 3, 7, .68), .46, .68), .5), c, lin(152, 132, 102))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 11, 6, .7), .56, .7), .45), c, lin(62, 64, 62))
+    pit = m.noise(m.map(p, (1, 1, 1), rot=(0, 0, .6)), 60, 6, .72)
+    h = m.math('ADD', m.tex(P + 'rock_surface_disp.jpg', p, .6, color=False), pit)
+    return m.done(m.bsdf(c, .78, m.bump(h, .004), **{'Specular_IOR_Level': .35}))
+
+
+def tile_picture(name='瓷砖画', img='painted/mural.png'):
+    m = M(name)
+    p = m.pos()
+    c = m.tex(img, m.uv(), 1.0, box=False)
+    n = m.noise(p, 3, 7, .7)
+    c = m.hsv(c, s=1.22, v=.74)
+    c = m.mix(m.math('MULTIPLY', m.step(n, .5, .78), .26), c, lin(176, 156, 124))                       # 浮土
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(m.map(p, (9, 9, .6)), 2, 5, .6), .55, .75), .3), c, lin(112, 96, 74))
+    ro = m.math('ADD', .07, m.math('MULTIPLY', m.step(n, .4, .75), .5))
+    nm = m.bump(m.noise(p, 9, 3), .004, .25)
+    return m.done(m.bsdf(c, ro, nm, **{'Specular_IOR_Level': .55, 'Coat_Weight': .2, 'Coat_Roughness': .05}))
+
+
+def grout(name='白灰缝'):
+    m = M(name)
+    p = m.pos()
+    c = m.mix(m.step(m.noise(p, 6, 6, .7), .35, .7), lin(216, 208, 190), lin(150, 132, 106))
+    return m.done(m.bsdf(c, .9, m.bump(m.noise(p, 90, 5, .7), .002)))
+
+
+def fiber(name, a, b, rough=.75, shine=.25, through=0.0):
+    """麦秸、竹篾、高粱苗、干叶子：'tag' 属性让每根深浅不同。"""
+    m = M(name)
+    p = m.pos()
+    c = m.mix(m.attr('tag'), a, b)
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 25, 5, .7), .5, .75), .45), c, tuple(x * .45 for x in a[:3]) + (1,))
+    s = m.bsdf(c, rough, m.bump(m.noise(p, 180, 4, .7), .001), **{'Specular_IOR_Level': shine})
+    if through:
+        s = m.n('ShaderNodeMixShader', {0: through, 1: s, 2: m.n('ShaderNodeBsdfTranslucent', {'Color': c}).outputs[0]}).outputs[0]
+    return m.done(s)
+
+
+def corn(name='玉米棒子'):
+    m = M(name)
+    q = m.jitter(m.obj(), 3)
+    c = m.mix(m.noise(q, 60, 2), lin(222, 146, 26), lin(240, 184, 62))
+    c = m.mix(m.attr('gap'), c, lin(128, 74, 18))
+    b = m.bsdf(c, .38, None, **{'Subsurface_Weight': .12, 'Subsurface_Radius': (.01, .005, .002), 'Specular_IOR_Level': .45})
+    return m.done(b)
+
+
+def chili(name='干辣椒'):
+    m = M(name)
+    q = m.jitter(m.obj(), 3)
+    c = m.mix(m.rand(), lin(92, 14, 12), lin(158, 28, 20))
+    return m.done(m.bsdf(c, .28, m.bump(m.noise(q, 1.8, 5, .6), .1, .7), **{'Coat_Weight': .3, 'Coat_Roughness': .2}))
+
+
+def plastic_sheet(name='发白的塑料布'):
+    m = M(name)
+    p = m.pos()
+    nm = m.bump(m.noise(p, 9, 5, .6, 1.2), .012, .8)
+    c = m.mix(m.step(m.noise(p, 5, 6, .7), .4, .7), lin(206, 202, 188), lin(160, 144, 116))
+    g = m.bsdf(c, .32, nm, **{'Specular_IOR_Level': .5})
+    tl = m.n('ShaderNodeBsdfTranslucent', {'Color': c}).outputs[0]
+    a = m.n('ShaderNodeMixShader', {0: .4, 1: g, 2: tl}).outputs[0]
+    tr = m.n('ShaderNodeBsdfTransparent').outputs[0]
+    return m.done(m.n('ShaderNodeMixShader', {0: .22, 1: a, 2: tr}).outputs[0])
+
+
+def rag(name, color, size=.35):
+    """粗布、麻袋片"""
+    m = M(name)
+    p = m.obj()
+    g = m.grey(m.tex(P + 'hessian_230_diff.jpg', p, size))
+    c = m.mix(.8, color, m.ramp(g, (.05, .45), (.25, 1.0), (.5, 1.3)), 'MULTIPLY')
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 7, 6, .7), .45, .7), .5), c, lin(120, 98, 70))
+    return m.done(m.bsdf(c, .95, m.bump(m.tex(P + 'hessian_230_disp.jpg', p, size, color=False), .003), **{'Sheen_Weight': .2}))
+
+
+def grass(name='墙头草', a=None, b=None):
+    m = M(name)
+    c = m.mix(m.attr('tag'), a or lin(150, 134, 78), b or lin(108, 116, 56))
+    c = m.mix(m.math('MULTIPLY', m.sep(m.uv())[1], .5), c, lin(196, 172, 112))
+    s = m.bsdf(c, .7, None, **{'Specular_IOR_Level': .25})
+    return m.done(m.n('ShaderNodeMixShader', {0: .35, 1: s, 2: m.n('ShaderNodeBsdfTranslucent', {'Color': c}).outputs[0]}).outputs[0])
+
+
+def sty_mud(name='猪圈烂泥'):
+    m = M(name)
+    p = m.pos()
+    g = m.grey(m.tex(P + 'brown_mud_02_diff.jpg', p, 1.2))
+    c = m.ramp(g, (.02, lin(28, 22, 17)), (.08, lin(60, 48, 36)), (.2, lin(98, 80, 60)))
+    wet = m.attr('wet')
+    c = m.mix(m.math('MULTIPLY', wet, .6), c, lin(24, 19, 14))
+    ro = m.math('SUBTRACT', .82, m.math('MULTIPLY', wet, .74))
+    h = m.math('ADD', m.tex(P + 'brown_mud_02_disp.jpg', p, .8, color=False), m.math('MULTIPLY', m.noise(p, 40, 6, .7), .5))
+    st = m.math('SUBTRACT', 1, m.math('MULTIPLY', wet, .92))
+    return m.done(m.bsdf(c, ro, m.bump(h, .008, st), **{'Specular_IOR_Level': .5}))

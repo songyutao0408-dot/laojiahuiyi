@@ -6,7 +6,7 @@ import bpy
 from materials.lib import lin
 
 
-def build(azimuth=46, elevation=35, sun=6.0, sky=.18, exposure=.22):
+def build(azimuth=46, elevation=35, sun=6.0, sky=.18, exposure=.22, color=(1.0, .80, .56)):
     """azimuth: 从正南往西偏多少度；elevation: 灯的高度（比天空里的太阳略高，免得院子全在墙影里）"""
     sc = bpy.context.scene
     w = bpy.data.worlds.new('傍晚')
@@ -29,7 +29,7 @@ def build(azimuth=46, elevation=35, sun=6.0, sky=.18, exposure=.22):
     l = bpy.data.lights.new('斜阳', 'SUN')
     l.energy = sun
     l.angle = math.radians(.5)
-    l.color = (1.0, .80, .56)
+    l.color = color
     o = bpy.data.objects.new('斜阳', l)
     # 太阳在西南：灯的 -Z 指向东北偏下
     o.rotation_euler = (math.radians(90 - elevation), 0, math.radians(-azimuth))
@@ -37,3 +37,8 @@ def build(azimuth=46, elevation=35, sun=6.0, sky=.18, exposure=.22):
     sc.view_settings.view_transform = 'AgX'
     sc.view_settings.look = 'AgX - Medium High Contrast'
     sc.view_settings.exposure = exposure
+
+
+def morning():
+    """早晨八点多：太阳在东南，光白一些。看朝东的东西（厨房）用。"""
+    build(azimuth=-52, elevation=33, sun=5.4, sky=.16, exposure=-.12, color=(1.0, .84, .64))

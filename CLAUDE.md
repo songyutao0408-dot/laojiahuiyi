@@ -13,20 +13,35 @@ python blender/scripts/scenes/door_sample.py --shot hero,door,vat --samples 80 -
 python blender/scripts/scenes/door_sample.py --save blender/samples/door_sample.blend
 ```
 
+整个院子（总场景）：
+
+```bash
+python tools/make_mural.py                   # 画影背墙瓷砖画
+python blender/scripts/scenes/whole_yard.py --shot kitchen --light morning --samples 20 --scale 40
+GROUND=.03 python blender/scripts/scenes/whole_yard.py --shot gate_out --parts walls,south,ground --samples 12 --scale 35   # 只建几样，草图更快
+```
+
 ## 约定
 
 - 坐标只在 `core/util.py` 的 `yard()` 里换算；尺寸位置只从 `prompt/layout.py` 读。
 - 砖是真的一块块砌的（一顺一丁，24 × 11.5 × 5.3 cm），灰缝是单独一层；抹灰掉皮用网格陷下去露出底下的砖，不是画上去的。
 - 材质都在 `materials/lib.py`；砖和灰缝共用 `weather()`，雨水印、泛碱才能连成一片。
-- 光：`lighting/dusk.py`。灯的太阳高度 35°，天空里的太阳 16°。
+- 造型工具在 `core/shapes.py`：`frame()` 局部坐标架、`Bricks` 砌墙（墙角咬槎用 toothed）、`skin` 残留的灰皮、`lathe` 旋转体、`tube` 管子、`Merge` 合并小件。
+- 光：`lighting/dusk.py`（`morning()` 是早晨，看朝东的厨房用）。灯的太阳高度 35°，天空里的太阳 16°。
 
-## 进度
+## 总计划（用户让自己规划步骤）
 
-- [x] 质感样板：西北屋门口（`scenes/door_sample.py`），**等用户确认**
-  - 用户要求先跳过第 1、2 步，挑一个场景看质感
-  - 样板里厨房和院墙只是挡光的大形（`buildings/surroundings.py`），外屋只做了从门口能瞥见的炕、被子、蚊帐
-- [ ] 第 1 步：`tools/gen_plan.py`、总场景 `yard.blend`、Git LFS
-- [ ] 其余见 `prompt/full-prompt.md` 第七节
+每个阶段做完都要：渲染 → 和 `renders/door_sample/` 比质感 → 提交推送 → 发图给用户核对位置和样子。
+
+- [x] 样板：西北屋门口，用户认可，定为最低标准
+- [ ] 一、院子里的房和墙：总场景、北屋四面、天地神位、厨房外观和墙根的东西、土墙、大门、影背墙瓷砖画、茅厕、猪圈
+- [ ] 二、树、井、菜地：石榴、枣树和秋千、压水井、丝瓜豆角架、洋姜、青石板、指甲桃、墙头草、院外杨树林
+- [ ] 三、院子里的车：三马车、二八自行车
+- [ ] 四、西北屋：外屋、里屋
+- [ ] 五、东北屋、厨房里头
+- [ ] 六、人和动物：父亲和大黄、母亲、小女孩、两个男孩、黑猪、公鸡、小鸡
+- [ ] 七、四档时间、夜里的灯、炊烟、灶火；整个院子的成品图
+- [ ] 八、动作、烘焙、网页版：走进去、互动、音乐、单文件 HTML
 
 ## 下次注意
 
