@@ -133,8 +133,8 @@ def hems(h, d, k, mat, col, f, w=.02, t=.0032, which=None, into=.96, off=.0004):
 
 
 def father(h, body, d, col, f):
-    shirt = M.fabric('淡紫灰衬衫', lin(160, 153, 175), worn=.12)
-    pants = M.fabric('黑运动裤', lin(20, 20, 24), sheen=.18, rough=.75, worn=.07)
+    shirt = M.fabric('淡紫灰衬衫', lin(160, 153, 175), worn=.12, crease=.011, rough=.92)
+    pants = M.fabric('黑运动裤', lin(20, 20, 24), sheen=.18, rough=.75, worn=.07, crease=.006)
     knit = M.fabric('藏青格子毛背心', lin(34, 42, 66), plaid(lin(30, 38, 62), lin(104, 114, 138), lin(120, 44, 48)), sheen=.35, rough=.95, thick=.005, knit=True, worn=.1)
     rib = M.fabric('藏青罗纹', lin(28, 34, 54), sheen=.35, rough=.95, thick=.008, knit=True, worn=.1)
     white, black = M.plain('白线', lin(214, 210, 200), .8), M.plain('黑扣子', lin(22, 20, 22), .28)
@@ -175,8 +175,8 @@ def father(h, body, d, col, f):
 
 
 def mother(h, body, d, col, f):
-    shirt = M.fabric('淡蓝小格子衬衫', lin(196, 212, 226), check(lin(214, 224, 232), lin(150, 180, 210), lin(104, 142, 184)), worn=.10)
-    pants = M.fabric('深蓝裤子', lin(38, 46, 74), worn=.3)
+    shirt = M.fabric('淡蓝小格子衬衫', lin(196, 212, 226), check(lin(214, 224, 232), lin(150, 180, 210), lin(104, 142, 184)), worn=.10, crease=.008)
+    pants = M.fabric('深蓝裤子', lin(38, 46, 74), worn=.3, crease=.007)
     white = M.plain('白扣子', lin(222, 218, 210), .25)
     garment('mother', d, '裤子', pants, col, f, .002)
     garment('mother', d, '衬衫', shirt, col, f)
@@ -203,7 +203,7 @@ def mother(h, body, d, col, f):
 
 
 def girl(h, body, d, col, f):
-    dress_m = M.fabric('碎花布', lin(232, 224, 206), floral(), worn=.08)
+    dress_m = M.fabric('碎花布', lin(232, 224, 206), floral(), worn=.08, crease=.006)
     white = M.fabric('小白领', lin(232, 228, 218), worn=.08)
     garment('girl', d, '裙身', dress_m, col, f)
     garment('girl', d, '裙摆', dress_m, col, f)
@@ -232,7 +232,7 @@ LINE.update(mother=BOB, girl=TAIL, boy6=KID, boy8=KID)
 
 
 def boy6(h, body, d, col, f):
-    red, navy = M.fabric('红短袖', lin(188, 34, 34), worn=.25), M.fabric('深蓝短裤', lin(36, 46, 84), worn=.3)
+    red, navy = M.fabric('红短袖', lin(188, 34, 34), worn=.25, crease=.007), M.fabric('深蓝短裤', lin(36, 46, 84), worn=.3, crease=.006)
     white = M.fabric('白包边', lin(224, 216, 204), worn=.15)
     garment('boy6', d, '短裤', navy, col, f)
     garment('boy6', d, '短袖', red, col, f)
@@ -253,8 +253,8 @@ def boy6(h, body, d, col, f):
 
 
 def boy8(h, body, d, col, f):
-    sea = M.fabric('海魂衫', lin(222, 220, 212), stripes(lin(34, 50, 96), lin(224, 220, 210)), worn=.2)
-    green, navy = M.fabric('深绿短裤', lin(44, 68, 50), worn=.3), M.fabric('蓝包边', lin(34, 50, 96), worn=.2)
+    sea = M.fabric('海魂衫', lin(222, 220, 212), stripes(lin(34, 50, 96), lin(224, 220, 210)), worn=.2, crease=.007)
+    green, navy = M.fabric('深绿短裤', lin(44, 68, 50), worn=.3, crease=.006), M.fabric('蓝包边', lin(34, 50, 96), worn=.2)
     garment('boy8', d, '短裤', green, col, f)
     garment('boy8', d, '海魂衫', sea, col, f)
     hems(h, d, '短裤', green, col, f, .022, which=(0, 1))

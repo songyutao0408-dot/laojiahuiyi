@@ -59,8 +59,8 @@ def hair(name, color=(.012, .009, .008), rough=.32, grey=0.0):
     return m.done(b)
 
 
-def fabric(name, color, pattern=None, sheen=.25, rough=.85, weave=1500.0, thick=.003, knit=False, worn=.2):
-    """布：uv 就是布面上的米数。pattern(m, u, v, c) 返回花色"""
+def fabric(name, color, pattern=None, sheen=.25, rough=.85, weave=1500.0, thick=.003, knit=False, worn=.2, crease=.0):
+    """布：uv 就是布面上的米数。pattern(m, u, v, c) 返回花色；crease：穿皱了的细褶子有多深（米）"""
     m = M(name)
     s = m.sep(m.uv())
     c = color
@@ -73,7 +73,15 @@ def fabric(name, color, pattern=None, sheen=.25, rough=.85, weave=1500.0, thick=
     else:
         w = m.math('MULTIPLY', m.math('SINE', m.math('MULTIPLY', s[0], weave * 2)), m.math('SINE', m.math('MULTIPLY', s[1], weave * 2)))
     h = m.math('ADD', m.math('MULTIPLY', w, .35 if knit else .10), m.math('MULTIPLY', m.noise(q, 45, 5, .65), .5))
-    return m.done(m.bsdf(c, rough, m.bump(h, thick), **{'Sheen_Weight': sheen, 'Specular_IOR_Level': .25}))
+    n = None
+    if crease:
+        p = m.n('ShaderNodeCombineXYZ', {'X': m.math('MULTIPLY', s[0], 9), 'Y': m.math('MULTIPLY', s[1], 20)}).outputs[0]
+        a = m.math('SUBTRACT', 1, m.math('MULTIPLY', m.math('ABSOLUTE', m.math('SUBTRACT', m.noise(p, 1.0, 2, .45, 1.1), .5)), 5))
+        b = m.noise(p, .55, 3, .5, .8)
+        f = m.math('ADD', m.math('MULTIPLY', m.math('POWER', m.math('MAXIMUM', a, 0), 1.6), m.step(m.noise(q, 6, 2), .42, .68)), m.math('MULTIPLY', b, 1.6))
+        n = m.bump(f, crease)
+        c = m.mix(m.math('MULTIPLY', m.math('SUBTRACT', 1, m.math('MAXIMUM', a, 0)), .10), c, m.mix(.5, c, lin(60, 52, 48)))
+    return m.done(m.bsdf(c, rough, m.bump(h, thick, 1.0, n), **{'Sheen_Weight': sheen, 'Specular_IOR_Level': .25}))
 
 
 def plain(name, color, rough=.6, dust=0.0):
