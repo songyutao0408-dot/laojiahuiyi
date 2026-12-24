@@ -209,3 +209,65 @@ def bulb_glass(name='灯泡玻璃', on=0.0):
     f = m.math('ADD', m.n('ShaderNodeFresnel', {0: 1.5}).outputs[0], .05)
     s = m.n('ShaderNodeMixShader', {0: f, 1: m.n('ShaderNodeBsdfTransparent', {0: lin(250, 246, 232)}).outputs[0], 2: g}).outputs[0]
     return m.done(s)
+
+
+# ---------------------------------------------------------------- 里屋
+def green_lacquer(name='豆绿漆', decal=None, box=(0, 0, 1, 1)):
+    """豆绿色的亮漆：磕掉的地方先露白底子，再露铁锈。decal 画在物体坐标 xz 平面的 box (x0, z0, 宽, 高) 里"""
+    m = M(name)
+    p = m.pos()
+    q = m.obj()
+    c = m.mix(m.step(m.noise(p, 1.6, 6, .6), .35, .7), lin(150, 186, 154), lin(128, 166, 136))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 6, 6, .7), .5, .75), .35), c, lin(160, 158, 118))
+    if decal:
+        s = m.sep(q)
+        k, a = picture(m, decal, m.n('ShaderNodeCombineXYZ', {0: m.math('DIVIDE', m.math('SUBTRACT', s[0], box[0]), box[2]), 1: m.math('DIVIDE', m.math('SUBTRACT', s[2], box[1]), box[3])}).outputs[0])
+        front = m.step(m.sep(m.n('ShaderNodeTexCoord').outputs['Normal'])[1], -.5, -.8)
+        c = m.mix(m.math('MULTIPLY', a, front), c, k)
+    n = m.noise(m.jitter(q, 7), 9, 7, .72)
+    w, r = m.step(n, .660, .668), m.step(n, .690, .700)
+    c = m.mix(w, c, lin(220, 214, 198))
+    c = m.mix(r, c, m.mix(m.noise(q, 70, 4), lin(92, 50, 28), lin(146, 88, 48)))
+    ro = m.math('ADD', .15, m.math('ADD', m.math('MULTIPLY', w, .5), m.math('MULTIPLY', m.noise(p, 5, 6, .7), .14)))
+    return m.done(m.bsdf(c, ro, m.bump(m.math('SUBTRACT', m.math('MULTIPLY', m.noise(p, 14, 4), .5), w), .0010), **{'Specular_IOR_Level': .55, 'Coat_Weight': .4, 'Coat_Roughness': .08}))
+
+
+def waxed_brass(name='蜡糊的铜皮'):
+    """做蜡烛的铁皮槽子：黄铜色，糊满一道道淌下来的蜡"""
+    m = M(name)
+    q = m.obj()
+    s = m.sep(q)
+    base = m.mix(m.step(m.noise(q, 5, 7, .7), .35, .7), lin(148, 108, 40), lin(88, 62, 26))
+    base = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 13, 6, .7), .55, .7), .7), base, lin(46, 38, 24))
+    v = m.n('ShaderNodeCombineXYZ', {0: m.math('MULTIPLY', s[0], 34), 1: m.math('MULTIPLY', s[1], 34), 2: m.math('MULTIPLY', s[2], 2.2)}).outputs[0]
+    n = m.math('ADD', m.noise(v, 1.0, 5, .6, .4), m.math('MULTIPLY', m.step(s[2], .0, .46), .16))
+    w = m.step(n, .56, .62)
+    c = m.mix(w, base, m.mix(m.noise(q, 11, 5, .6), lin(214, 182, 96), lin(232, 216, 164)))
+    b = m.bsdf(c, m.math('ADD', .30, m.math('MULTIPLY', m.noise(q, 20, 5), .25)), m.bump(m.math('ADD', w, m.math('MULTIPLY', m.noise(q, 40, 5), .3)), .0022), **{'Specular_IOR_Level': .5})
+    m.set(b.node.inputs['Metallic'], m.math('MULTIPLY', m.math('SUBTRACT', 1, w), .55))
+    return m.done(b)
+
+
+def wax(name, color, glow=.5):
+    m = M(name)
+    q = m.obj()
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 14, 6, .7), .45, .75), .4), color, tuple(x * .6 for x in color[:3]) + (1,))
+    return m.done(m.bsdf(c, .38, m.bump(m.noise(q, 60, 4), .001), **{'Subsurface_Weight': glow, 'Subsurface_Radius': (.014, .009, .004), 'Specular_IOR_Level': .45}))
+
+
+def calendar(name, img):
+    """挂历：铜版纸，发黄、有点反光"""
+    m = M(name)
+    c, _ = picture(m, img, m.uv())
+    p = m.pos()
+    c = m.mix(.30, c, lin(226, 196, 140), 'MULTIPLY')
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 5, 6, .7), .5, .75), .22), c, lin(176, 146, 96))
+    return m.done(m.bsdf(c, .42, m.bump(m.noise(p, 7, 3), .003), **{'Specular_IOR_Level': .4}))
+
+
+def sheet_glass(name='推拉玻璃'):
+    m = M(name)
+    d = m.math('MULTIPLY', m.step(m.noise(m.pos(), 6, 6, .7), .45, .75), .14)
+    g = m.n('ShaderNodeBsdfGlossy', {0: (1, 1, 1, 1), 'Roughness': .03}).outputs[0]
+    s = m.n('ShaderNodeMixShader', {0: m.n('ShaderNodeFresnel', {0: 1.5}).outputs[0], 1: m.n('ShaderNodeBsdfTransparent', {0: lin(232, 244, 236)}).outputs[0], 2: g}).outputs[0]
+    return m.done(m.n('ShaderNodeMixShader', {0: d, 1: s, 2: m.n('ShaderNodeBsdfDiffuse', {0: lin(176, 160, 132)}).outputs[0]}).outputs[0])

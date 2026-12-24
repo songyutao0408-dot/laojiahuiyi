@@ -59,7 +59,7 @@ def shell(col, f):
     dx = r['door']['x'] - OX
     kw = W['outer']['kang']['width']
     sh.floor(col, f, kw - .1, x3, -D - .02, 0, [((dx, -D), (dx - .3, -1.6), .45), ((dx, -D + .6), (PX, -I['z']), .38), ((PX, -I['z']), (x3 - .9, -2.4), .35), ((dx - .3, -1.6), (kw + .3, -2.0), .35)],
-             skip=lambda x, y: abs(x - PX) < PT / 2 + .02 and not (-b - .05 < y < -a + .05) or (x > x2 and y > -W['kang']['depth'] + .15))
+             skip=lambda x, y: abs(x - PX) < PT / 2 - .06 and not (-b - .05 < y < -a + .05) or (x > x2 and y > -W['kang']['depth'] + .15))
 
 
 def big_kang(col, f):
