@@ -53,7 +53,7 @@
 | <img src="characters/father-1-upper-body.jpg" width="150"><br>[`father-1-upper-body.jpg`](characters/father-1-upper-body.jpg) | 父亲半身照 | 早期参考，看脸型、发型 |
 | <img src="characters/father-2-full-body.jpg" width="150"><br>[`father-2-full-body.jpg`](characters/father-2-full-body.jpg) | 父亲全身照（另一身衣服） | 早期参考，衣着后来改按上面那张最终参考 |
 
-> **重要**：照片只作衣着、发型、身形参考。**不要把照片上的脸贴到 3D 人物上**——试过“照片的脸贴到 3D 头上”、“抠图照片人”，家人都觉得不好。人物用程序建模、手画的脸，像不像无所谓。
+> **重要**：照片只作衣着、发型、身形参考。**不要把照片上的脸贴到 3D 人物上**——试过“照片的脸贴到 3D 头上”、“抠图照片人”，家人都觉得不好。人物在 Blender 里建模、手画的脸，像不像无所谓。
 
 ## 背景音乐 `audio/`
 
