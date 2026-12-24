@@ -187,9 +187,9 @@ class Merge:
     """把许多小件并成一个网格（麦秸、编条这类几千根的东西）"""
 
     def __init__(self):
-        self.V, self.F, self.U, self.A, self.n = [], [], [], [], 0
+        self.V, self.F, self.U, self.A, self.E, self.n = [], [], [], [], [], 0
 
-    def add(self, P, F, U=None, tag=0.0, M=None):
+    def add(self, P, F, U=None, tag=0.0, M=None, vein=0.0):
         P = np.asarray(P, float).reshape(-1, 3)
         if M is not None:
             P = P @ np.asarray(M[0]).T + np.asarray(M[1])
@@ -197,10 +197,11 @@ class Merge:
         self.F.append(F + self.n)
         self.U.append(np.zeros((len(P), 2)) if U is None else np.asarray(U).reshape(-1, 2))
         self.A.append(np.full(len(P), tag))
+        self.E.append(np.broadcast_to(np.ravel(vein), len(P)) if np.size(vein) == 1 else np.ravel(vein))
         self.n += len(P)
 
     def mesh(self, name):
-        return mesh(name, np.concatenate(self.V), np.concatenate(self.F), np.concatenate(self.U), attrs={'tag': np.concatenate(self.A)})
+        return mesh(name, np.concatenate(self.V), np.concatenate(self.F), np.concatenate(self.U), attrs={'tag': np.concatenate(self.A), 'vein': np.concatenate(self.E)})
 
 
 def euler(rx, ry, rz):

@@ -24,21 +24,33 @@ SHOTS = {
     'gate': ((-3.9, 1.45, 4.55), (-7.2, 1.02, 6.75), 26, (1920, 1280), 8),
     'pigpen': ((3.55, 2.0, 2.75), (6.3, .55, 4.75), 28, (1920, 1280), 8),
     'shrine': ((2.05, 1.35, -2.1), (1.5, 1.02, -4.0), 40, (1200, 1500), 5.6),
+    'well': ((2.75, 1.3, 1.25), (1.5, .62, -.75), 34, (1600, 1200), 5.6),
+    'pomegranate': ((1.0, 1.55, .35), (1.65, 1.75, -1.7), 45, (1200, 1500), 4),
+    'jujube': ((.2, 1.5, 2.6), (3.7, 2.25, 4.75), 24, (1600, 1600), 8),
+    'swing': ((1.35, 1.0, 5.35), (3.0, .95, 3.9), 34, (1200, 1500), 5.6),
+    'garden': ((3.2, 1.55, 1.9), (6.0, 1.05, -1.2), 28, (1920, 1280), 8),
+    'backyard': ((-1.9, 1.45, 3.5), (.4, .95, 7.0), 25, (1920, 1280), 8),
+    'impatiens': ((4.75, .85, -2.2), (5.3, .42, -3.7), 48, (1200, 1500), 4),
+    'yard_east': ((-3.2, 1.6, 3.6), (3.4, 1.25, -1.4), 24, (1920, 1280), 0),
     'toilet': ((2.7, 1.7, 5.2), (5.6, .7, 6.9), 28, (1600, 1067), 8),
 }
-PARTS = ('house', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat')
+PARTS = ('house', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside')
 
 
 def build(parts, light='dusk'):
     from buildings import earth_walls, kitchen, north_house, south_side
     from ground import yard_ground
-    from trees import paulownia
-    from yard import water_vat
+    from garden import backyard, vegetables
+    from scenery import outside
+    from trees import jujube, paulownia, pomegranate
+    from yard import water_vat, well
     from lighting import dusk
     jobs = {
         'house': north_house.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
         'ground': yard_ground.build_yard, 'vat': water_vat.build,
-        'trees': lambda: (paulownia.build(0, density=.75), paulownia.build(1, fine=False, density=.75, fallen=0, seed=9)),
+        'pomegranate': pomegranate.build, 'jujube': jujube.build, 'well': well.build, 'garden': vegetables.build,
+        'backyard': backyard.build, 'outside': outside.build,
+        'trees': lambda: (paulownia.build(0, density=1.1), paulownia.build(1, fine=False, density=1.1, fallen=0, seed=9)),
     }
     for p in parts:
         t = time.time()
@@ -50,9 +62,9 @@ def build(parts, light='dusk'):
 def setup(a):
     sc = bpy.context.scene
     r, c = sc.render, sc.cycles
-    r.engine = 'CYCLES'
+    r.engine, r.use_persistent_data = 'CYCLES', True
     c.device, c.samples = 'CPU', a.samples
-    c.use_adaptive_sampling, c.adaptive_threshold = True, .015
+    c.use_adaptive_sampling, c.adaptive_threshold = True, .025
     c.use_denoising, c.denoiser = True, 'OPENIMAGEDENOISE'
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 7, 4, 3
     c.transparent_max_bounces, c.sample_clamp_indirect = 12, 6

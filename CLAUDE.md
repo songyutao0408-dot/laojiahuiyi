@@ -45,5 +45,7 @@ GROUND=.03 python blender/scripts/scenes/whole_yard.py --shot gate_out --parts w
 
 ## 下次注意
 
+- 整个院子一份场景要占六七 GB 内存，**同时只能渲染一份**；草图用 `--parts` 只建要看的几样，可以几份并行
+
 - 按 `layout.py`，父亲和大黄就站在主镜头正前方，这次先没放，人物到第 10 步做；那时主镜头要重新选位置
 - 门板的开合角度（左 62°、右 15°）是为了能看见倒福定的，可改

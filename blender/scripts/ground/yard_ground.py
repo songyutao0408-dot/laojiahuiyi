@@ -25,6 +25,11 @@ def height(X, Y):
     h = h + .06 * np.exp(-np.maximum(dt - .3, 0) / .22) * (1 + .5 * noise(P, 3, 4))    # 树根拱起来的土
     door = HOUSE['rooms'][0]['door']['x']
     h = h - .012 * np.exp(-((X - door) / .5) ** 2) * smooth(front - 2.5, front - .3, Y)  # 门前踩实的窝
+    G = LAYOUT['GARDEN']['rect']                                                       # 菜地：两条垄，土翻松了
+    k = smooth(G['x0'] - .1, G['x0'] + .15, X) * smooth(-G['z1'] - .1, -G['z1'] + .15, Y) * smooth(-G['z0'] + .1, -G['z0'] - .15, Y)
+    h = h + k * (.085 * (np.exp(-((X - 5.52) / .17) ** 2) + np.exp(-((X - 6.58) / .17) ** 2)) - .02 + .030 * fbm(P, 11, 4, 12))
+    I = LAYOUT['YARD_ITEMS']['impatiens']                                              # 指甲桃脚下
+    h = h + np.exp(-(np.hypot(X - I['x'], Y + I['z']) / (I['r'] + .06)) ** 4) * (.035 + .025 * fbm(P, 14, 4, 13))
     return h
 
 
@@ -37,6 +42,14 @@ def patch(name, x0, x1, y0, y1, res, mat, col, drop=None):
     loose = loose * (1 - .8 * np.exp(-((X - door) / .6) ** 2))
     dv = np.hypot(X - VAT[0] - .1, Y - VAT[1] + .2)
     wet = smooth(.75, .35, dv + .22 * fbm(P0, 4, 4, 5))
+    W = LAYOUT['WELL']                                                                 # 井台周围常年是湿的，水往南淌
+    dw = np.hypot(X - W['x'], (Y + W['z'] + .35) * .85) + .5 * fbm(P0, 1.6, 5, 15)
+    wet = np.maximum(wet, smooth(W['wetRadius'] * 1.15, W['wetRadius'] * .7, dw))
+    I, G = LAYOUT['YARD_ITEMS']['impatiens'], LAYOUT['GARDEN']['rect']
+    wet = np.maximum(wet, .8 * smooth(.45, .3, np.hypot(X - I['x'], Y + I['z']) + .1 * fbm(P0, 6, 3, 6)))
+    bed = smooth(G['x0'] - .1, G['x0'] + .15, X) * smooth(-G['z1'] - .1, -G['z1'] + .15, Y) * smooth(-G['z0'] + .1, -G['z0'] - .15, Y)
+    wet = np.maximum(wet, .45 * bed)
+    loose = np.maximum(loose, bed)
     Z = height(X, Y)
     if res < .03:
         Z = Z + .0055 * (sample('polyhaven/dirt_floor_disp.jpg', X / .95, Y / .95) - .5)
@@ -109,8 +122,6 @@ def build_yard(fine=None):
     x0, x1, y0, y1 = -7.45, 7.45, -8.9, 3.95
     fine = fine or float(os.environ.get('GROUND', .012))           # 看草图时 GROUND=.03，快
     patch('黄土地_院里', x0, x1, y0, y1, fine, mat, col)
-    patch('黄土地_院边', -16, 16, -18, 14, .06, mat, col, drop=(x0 + .06, x1 - .06, y0 + .06, y1 - .06))
-    patch('黄土地_院外', -90, 90, -90, 90, .8, mat, col, drop=(-15.2, 15.2, -17.2, 13.2))
     rng = np.random.default_rng(3)
     crumbs(col, rng, (-7.0, 7.0, -8.5, 3.0), 15000)
     straw(col, rng, (-7.0, 7.0, -8.5, 3.0), 900)

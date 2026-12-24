@@ -19,6 +19,7 @@ def yard(x, y, z):
 
 # ---------------------------------------------------------------- 噪声
 def _hash(ix, iy, iz, seed):
+    seed = int(seed)
     ix, iy, iz = np.asarray(ix, np.uint64), np.asarray(iy, np.uint64), np.asarray(iz, np.uint64)
     h = (ix * 374761393 + iy * 668265263 + iz * 1274126177 + seed * 974711) & 0xFFFFFFFF
     h = ((h ^ (h >> 13)) * 1103515245) & 0xFFFFFFFF

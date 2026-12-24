@@ -299,7 +299,7 @@ def plain(name, color, rough=.9, **kw):
     return m.done(m.bsdf(c, rough, m.bump(m.noise(p, 60, 5, .7), .002), **kw))
 
 
-def bark(name='泡桐树皮'):
+def bark(name='泡桐树皮', tone=None):
     m = M(name)
     p = m.pos()
     u = m.uv()
@@ -309,28 +309,31 @@ def bark(name='泡桐树皮'):
     c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 4, 6, .65), .5, .72), .4), c, lin(134, 132, 108))      # 地衣
     z = m.sep(p)[2]
     c = m.mix(m.math('MULTIPLY', m.step(z, .35, 0), .6), c, lin(140, 112, 80))                          # 根上的土
+    if tone:
+        c = m.mix(1.0, c, tone, 'MULTIPLY')
     h = m.math('ADD', m.tex(P + 'bark_brown_01_disp.jpg', u, s, box=False, color=False), m.math('MULTIPLY', m.noise(p, 90, 5, .7), .2))
     return m.done(m.bsdf(c, .9, m.bump(h, .008), **{'Specular_IOR_Level': .25}))
 
 
-def leaf(name, a, b, dry=False):
+def leaf(name, a, b, dry=False, gloss=.35, rough=.5, through=.42, tag=False):
     """a/b: 深浅两种颜色；UV：u 横向 0..1（.5 是主脉），v 从叶柄到叶尖"""
     m = M(name)
     uv = m.sep(m.uv())
-    r = m.rand()
+    r = m.math('FRACT', m.math('ADD', m.rand(), m.attr('tag'))) if tag else m.rand()
     x = m.math('ABSOLUTE', m.math('SUBTRACT', uv[0], .5))
     c = m.mix(r, a, b)
     p = m.jitter(m.obj(), 5)
     c = m.mix(m.step(m.noise(p, 9, 5, .6), .4, .7), c, m.hsv(c, v=.72))
     side = m.math('ABSOLUTE', m.math('SUBTRACT', m.math('FRACT', m.math('MULTIPLY', m.math('SUBTRACT', uv[1], m.math('MULTIPLY', x, .75)), 6.0)), .5))
     vein = m.math('MAXIMUM', m.step(x, .02, .006), m.math('MULTIPLY', m.step(side, .05, .015), .7))
+    vein = m.math('MAXIMUM', vein, m.attr('vein')) if not tag else m.attr('vein') if tag == 'vein' else vein
     c = m.mix(m.math('MULTIPLY', vein, .6), c, m.hsv(c, h=.49, s=.75, v=1.7))
     spot = m.step(m.noise(p, 16, 4, .7), .66 if not dry else .5, .74)
     c = m.mix(m.math('MULTIPLY', spot, .8), c, lin(112, 82, 44))
     n = m.bump(m.math('ADD', m.math('MULTIPLY', vein, -.6), m.noise(p, 40, 3)), .004, .8)
-    b1 = m.bsdf(c, .5 if not dry else .8, n, **{'Specular_IOR_Level': .35})
+    b1 = m.bsdf(c, rough if not dry else .8, n, **{'Specular_IOR_Level': gloss})
     tl = m.n('ShaderNodeBsdfTranslucent', {'Color': m.hsv(c, h=.485, s=1.15, v=1.9 if not dry else 1.1), 'Normal': n}).outputs[0]
-    return m.done(m.n('ShaderNodeMixShader', {0: .42 if not dry else .2, 1: b1, 2: tl}).outputs[0])
+    return m.done(m.n('ShaderNodeMixShader', {0: through if not dry else .2, 1: b1, 2: tl}).outputs[0])
 
 
 def glazed_jar(name='粗陶水缸', dark=None, mid=None, rough=.2):
@@ -506,7 +509,7 @@ def bluestone(name='老青石'):
     m = M(name)
     p = m.pos()
     g = m.grey(m.tex(P + 'rock_surface_diff.jpg', p, .9))
-    c = m.ramp(g, (.03, lin(66, 72, 76)), (.12, lin(106, 112, 114)), (.25, lin(140, 144, 142)))
+    c = m.ramp(g, (.03, lin(62, 61, 55)), (.12, lin(104, 102, 92)), (.25, lin(142, 138, 124)))
     c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 3, 7, .68), .46, .68), .5), c, lin(152, 132, 102))
     c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 11, 6, .7), .56, .7), .45), c, lin(62, 64, 62))
     pit = m.noise(m.map(p, (1, 1, 1), rot=(0, 0, .6)), 60, 6, .72)
@@ -603,3 +606,98 @@ def sty_mud(name='猪圈烂泥'):
     h = m.math('ADD', m.tex(P + 'brown_mud_02_disp.jpg', p, .8, color=False), m.math('MULTIPLY', m.noise(p, 40, 6, .7), .5))
     st = m.math('SUBTRACT', 1, m.math('MULTIPLY', wet, .92))
     return m.done(m.bsdf(c, ro, m.bump(h, .008, st), **{'Specular_IOR_Level': .5}))
+
+
+# ---------------------------------------------------------------- 第二阶段：花、果、井
+def petal(name, a, b, center=None):
+    """花瓣：从花心（UV v=0）到边上（v=1）变色，透光"""
+    m = M(name)
+    v = m.sep(m.uv())[1]
+    c = m.mix(m.math('FRACT', m.math('ADD', m.rand(), m.attr('tag'))), a, b)
+    if center:
+        c = m.mix(m.step(v, .45, .0), c, center)
+    n = m.bump(m.noise(m.map(m.uv(), (26, 1.5, 1)), 1.0, 3), .002, .6)
+    s = m.bsdf(c, .55, n, **{'Specular_IOR_Level': .25, 'Sheen_Weight': .15})
+    return m.done(m.n('ShaderNodeMixShader', {0: .35, 1: s, 2: m.n('ShaderNodeBsdfTranslucent', {'Color': c}).outputs[0]}).outputs[0])
+
+
+def pomegranate_skin(name='石榴皮'):
+    m = M(name)
+    q = m.jitter(m.obj(), 7)
+    z = m.sep(m.obj())[2]
+    c = m.mix(m.step(m.noise(q, 22, 5, .6), .35, .68), lin(158, 34, 26), lin(204, 92, 44))
+    c = m.mix(m.math('MULTIPLY', m.step(m.math('ADD', z, m.math('MULTIPLY', m.noise(q, 30, 3), .02)), .0, -.03), m.rand()), c, lin(206, 160, 72))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 260, 3), .6, .7), .5), c, lin(108, 60, 34))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(q, 46, 6, .7), .6, .7), .6), c, lin(104, 66, 40))
+    c = m.mix(m.attr('open'), c, lin(226, 196, 132))
+    return m.done(m.bsdf(c, .34, m.bump(m.noise(q, 150, 4), .0008), **{'Specular_IOR_Level': .45, 'Subsurface_Weight': .05, 'Subsurface_Radius': (.01, .004, .002)}))
+
+
+def jujube_skin(name='枣皮'):
+    """每颗熟的程度不一样：青、半红、全红"""
+    m = M(name)
+    q = m.jitter(m.obj(), 7)
+    z = m.sep(m.obj())[2]
+    ripe = m.math('ADD', m.math('MULTIPLY', m.math('SUBTRACT', m.rand(), .42), 4), m.math('ADD', m.math('MULTIPLY', z, 45), m.math('MULTIPLY', m.math('SUBTRACT', m.noise(q, 75, 4), .5), 3.4)))
+    c = m.mix(m.step(ripe, -.2, .35), m.mix(m.noise(q, 60, 3), lin(142, 158, 62), lin(178, 180, 92)), m.mix(m.noise(q, 50, 3), lin(110, 26, 16), lin(158, 48, 26)))
+    return m.done(m.bsdf(c, .22, None, **{'Specular_IOR_Level': .5}))
+
+
+def galvanized(name='镀锌铁皮'):
+    m = M(name)
+    p = m.obj()
+    v = m.n('ShaderNodeTexVoronoi', {'Vector': p, 'Scale': 48.0}).outputs[1]
+    g = m.grey(v)
+    c = m.mix(g, lin(126, 128, 126), lin(172, 174, 170))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 14, 7, .7), .5, .72), .7), c, lin(116, 102, 84))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 9, 7, .72), .62, .7), .8), c, lin(120, 68, 40))
+    ro = m.math('ADD', .34, m.math('MULTIPLY', m.noise(p, 12, 6, .7), .35))
+    return m.done(m.bsdf(c, ro, m.bump(m.noise(p, 30, 5, .6), .001), Metallic=.8))
+
+
+def gourd(name='葫芦瓢'):
+    m = M(name)
+    p = m.obj()
+    c = m.mix(m.step(m.noise(p, 12, 7, .7), .35, .7), lin(186, 142, 78), lin(136, 92, 48))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 40, 5, .7), .58, .7), .6), c, lin(92, 60, 34))
+    return m.done(m.bsdf(c, .42, m.bump(m.noise(p, 60, 5), .001), **{'Specular_IOR_Level': .4}))
+
+
+def haze(m, shader, far=95.0, color=(.80, .70, .56)):
+    """远处的东西被雾气吃掉：按离镜头的距离往天边的颜色上靠"""
+    d = m.n('ShaderNodeCameraData').outputs['View Distance']
+    f = m.math('SUBTRACT', 1, m.math('EXPONENT', m.math('DIVIDE', d, -far)))
+    e = m.n('ShaderNodeEmission', {'Color': (*color, 1), 'Strength': .62}).outputs[0]
+    ray = m.n('ShaderNodeLightPath').outputs['Is Camera Ray']
+    return m.n('ShaderNodeMixShader', {0: m.math('MULTIPLY', f, ray), 1: shader, 2: e}).outputs[0]
+
+
+def far_leaf(name, a, b):
+    m = M(name)
+    c = m.mix(m.math('FRACT', m.math('ADD', m.rand(), m.attr('tag'))), a, b)
+    s = m.n('ShaderNodeMixShader', {0: .4, 1: m.bsdf(c, .6), 2: m.n('ShaderNodeBsdfTranslucent', {'Color': m.hsv(c, v=1.5)}).outputs[0]}).outputs[0]
+    return m.done(haze(m, s))
+
+
+def far_plain(name, color, rough=.9):
+    m = M(name)
+    p = m.pos()
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 1.5, 6), .4, .7), .4), color, tuple(x * .6 for x in color[:3]) + (1,))
+    return m.done(haze(m, m.bsdf(c, rough)))
+
+
+def field(name='院外的地'):
+    """院外：收过秋的庄稼地，一垄垄的茬子；门口一条土路"""
+    m = M(name)
+    p = m.pos()
+    s = m.sep(p)
+    soil = m.mix(m.step(m.noise(p, .35, 7, .65), .35, .7), lin(166, 134, 92), lin(134, 106, 72))
+    row = m.math('SINE', m.math('ADD', m.math('MULTIPLY', s[1], 10.5), m.math('MULTIPLY', m.noise(p, .4, 3), 5)))
+    st = m.math('MULTIPLY', m.step(row, .1, .8), m.step(m.noise(p, 7, 6, .7), .4, .62))
+    f = m.mix(st, soil, m.mix(m.noise(p, 1.3, 5), lin(178, 152, 88), lin(116, 122, 60)))
+    grass = m.math('MULTIPLY', m.step(m.noise(p, .16, 6, .6), .5, .62), m.step(m.noise(p, 5, 6, .7), .35, .6))
+    f = m.mix(m.math('MULTIPLY', grass, .8), f, lin(98, 108, 48))
+    rd = m.math('ADD', m.math('ABSOLUTE', m.math('ADD', s[0], 11.2)), m.math('MULTIPLY', m.math('SUBTRACT', m.noise(p, .5, 5), .5), 2.2))
+    road = m.math('MAXIMUM', m.step(rd, 2.6, 1.7), m.step(m.math('ADD', m.math('MAXIMUM', m.math('SUBTRACT', m.math('ABSOLUTE', s[0]), 8), m.math('SUBTRACT', m.math('ABSOLUTE', s[1]), 9.5)), m.math('MULTIPLY', m.noise(p, 1.2, 5), 1.5)), 2.6, 1.6))
+    c = m.mix(road, f, m.mix(m.noise(p, 2, 6, .65), lin(196, 162, 114), lin(164, 130, 88)))
+    return m.done(haze(m, m.bsdf(c, .95, m.bump(m.noise(p, 9, 8, .75), .03), **{'Specular_IOR_Level': .15})))
