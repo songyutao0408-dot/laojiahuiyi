@@ -1,0 +1,39 @@
+"""傍晚约 17:00：西南偏西的暖黄斜阳。太阳直射用 Sun 灯，天光用 Sky Texture（关掉它自带的太阳）。"""
+import math
+
+import bpy
+
+from materials.lib import lin
+
+
+def build(azimuth=46, elevation=35, sun=6.0, sky=.18, exposure=.22):
+    """azimuth: 从正南往西偏多少度；elevation: 灯的高度（比天空里的太阳略高，免得院子全在墙影里）"""
+    sc = bpy.context.scene
+    w = bpy.data.worlds.new('傍晚')
+    sc.world = w
+    t = w.node_tree
+    bg = t.nodes.get('Background') or t.nodes.new('ShaderNodeBackground')
+    s = t.nodes.new('ShaderNodeTexSky')
+    s.sky_type = 'MULTIPLE_SCATTERING'
+    s.sun_disc = False
+    s.sun_elevation = math.radians(16)
+    s.sun_rotation = math.radians(180 + azimuth)
+    s.aerosol_density = 2.2
+    mx = t.nodes.new('ShaderNodeMix')
+    mx.data_type, mx.blend_type = 'RGBA', 'MULTIPLY'
+    mx.inputs[0].default_value = 1
+    mx.inputs[7].default_value = (1.06, 1.0, .90, 1)
+    t.links.new(s.outputs[0], mx.inputs[6])
+    t.links.new(mx.outputs[2], bg.inputs[0])
+    bg.inputs[1].default_value = sky
+    l = bpy.data.lights.new('斜阳', 'SUN')
+    l.energy = sun
+    l.angle = math.radians(.5)
+    l.color = (1.0, .80, .56)
+    o = bpy.data.objects.new('斜阳', l)
+    # 太阳在西南：灯的 -Z 指向东北偏下
+    o.rotation_euler = (math.radians(90 - elevation), 0, math.radians(-azimuth))
+    sc.collection.objects.link(o)
+    sc.view_settings.view_transform = 'AgX'
+    sc.view_settings.look = 'AgX - Medium High Contrast'
+    sc.view_settings.exposure = exposure
