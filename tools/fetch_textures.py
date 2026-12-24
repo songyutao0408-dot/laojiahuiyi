@@ -29,6 +29,7 @@ POLYHAVEN = {
 }
 RES = '2k'
 FONT = 'https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf'
+FONT2 = 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf'      # 车厢上的黑体字、印刷字
 
 
 def get(job):
@@ -47,6 +48,7 @@ def main():
     jobs = [(f'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{RES}/{n}/{n}_{c}_{RES}.jpg',
              ROOT / 'polyhaven' / f'{n}_{c}.jpg') for n, cs in POLYHAVEN.items() for c in cs]
     jobs.append((FONT, ROOT / 'fonts' / 'MaShanZheng-Regular.ttf'))
+    jobs.append((FONT2, ROOT / 'fonts' / 'NotoSansSC.ttf'))
     with cf.ThreadPoolExecutor(8) as ex:
         for line in ex.map(get, jobs):
             print(line)

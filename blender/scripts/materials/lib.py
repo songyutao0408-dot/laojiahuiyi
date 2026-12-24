@@ -458,11 +458,11 @@ def rammed_earth(name='夯土墙'):
     return m.done(m.bsdf(c, .96, m.bump(h, .013), **{'Specular_IOR_Level': .15}))
 
 
-def painted_rust(name='旧铁门', paint=None, keep=.5):
+def painted_rust(name='旧铁门', paint=None, keep=.5, decal=None, dust=.35, gloss=0.0, local=False):
     """铁皮上的漆大片掉了，露出锈，锈水往下淌。keep 越大漆剩得越多。"""
     paint = paint or lin(38, 62, 48)
     m = M(name)
-    p = m.pos()
+    p = m.pos() if not local else m.jitter(m.obj(), 7)
     g = m.grey(m.tex(P + 'rusty_metal_03_diff.jpg', p, .9))
     rust = m.ramp(g, (.03, lin(48, 28, 20)), (.12, lin(98, 52, 30)), (.25, lin(140, 80, 44)), (.45, lin(170, 112, 70)))
     rust = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 9, 6, .7), .45, .7), .6), rust, lin(70, 40, 30))
@@ -473,12 +473,17 @@ def painted_rust(name='旧铁门', paint=None, keep=.5):
     f = m.step(n, e0 + .012, e0 - .004)                                       # 1 = 还有漆
     rim = m.math('SUBTRACT', m.step(n, e0 + .05, e0), m.step(n, e0, e0 - .03))
     pc = m.mix(m.step(m.noise(p, 2.2, 6), .35, .7), paint, tuple(min(1, x * 1.7 + .012) for x in paint[:3]) + (1,))
+    if decal:                                                               # 印在漆上的白字
+        nd = m.n('ShaderNodeTexImage', {'Vector': m.uv()}, image=image(decal), extension='CLIP')
+        pc = m.mix(m.math('MULTIPLY', nd.outputs[1], .95), pc, nd.outputs[0])
     run = m.math('MULTIPLY', m.step(m.noise(m.map(p, (16, 16, .7)), 2, 5, .6), .54, .7), .6)
     pc = m.mix(run, pc, lin(104, 62, 38))
-    pc = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 5, 7, .7), .5, .75), .35), pc, lin(158, 134, 102))
+    pc = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 5, 7, .7), .5, .75), dust), pc, lin(158, 134, 102))
+    up = m.sep(m.n('ShaderNodeNewGeometry').outputs['Normal'])[2]
+    pc = m.mix(m.math('MULTIPLY', m.math('MULTIPLY', m.step(up, .5, .95), m.step(m.noise(p, 7, 6, .7), .25, .6)), dust * 1.6, clamp=True), pc, lin(172, 146, 110))      # 平面上落的浮土
     c = m.mix(f, rust, pc)
     c = m.mix(m.math('MULTIPLY', m.step(rim, .1, .8), .4), c, lin(176, 120, 76))
-    ro = m.mix(f, (.9,) * 3 + (1,), m.ramp(m.noise(p, 8, 4), (.3, .38), (.7, .62)))
+    ro = m.mix(f, (.9,) * 3 + (1,), m.ramp(m.noise(p, 8, 4), (.3, .38 - gloss), (.7, .62 - gloss)))
     h = m.math('ADD', m.math('MULTIPLY', f, .8), m.math('MULTIPLY', m.noise(p, 70, 6, .7), .45))
     return m.done(m.bsdf(c, ro, m.bump(h, .0016), **{'Specular_IOR_Level': .4}))
 
@@ -701,3 +706,50 @@ def field(name='院外的地'):
     road = m.math('MAXIMUM', m.step(rd, 2.6, 1.7), m.step(m.math('ADD', m.math('MAXIMUM', m.math('SUBTRACT', m.math('ABSOLUTE', s[0]), 8), m.math('SUBTRACT', m.math('ABSOLUTE', s[1]), 9.5)), m.math('MULTIPLY', m.noise(p, 1.2, 5), 1.5)), 2.6, 1.6))
     c = m.mix(road, f, m.mix(m.noise(p, 2, 6, .65), lin(196, 162, 114), lin(164, 130, 88)))
     return m.done(haze(m, m.bsdf(c, .95, m.bump(m.noise(p, 9, 8, .75), .03), **{'Specular_IOR_Level': .15})))
+
+
+# ---------------------------------------------------------------- 第三阶段：车
+def rubber(name='车胎'):
+    m = M(name)
+    p = m.obj()
+    c = m.mix(m.step(m.noise(p, 9, 6, .7), .4, .7), lin(34, 32, 30), lin(74, 66, 56))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 22, 6, .7), .5, .66), .7), c, lin(150, 126, 94))
+    return m.done(m.bsdf(c, .85, m.bump(m.noise(p, 90, 5, .7), .0012), **{'Specular_IOR_Level': .25}))
+
+
+def chrome(name='旧镀铬', rust=.3):
+    """镀铬起了锈点"""
+    m = M(name)
+    p = m.obj()
+    k = m.step(m.noise(p, 42, 7, .75), .74 - .3 * rust, .80 - .3 * rust)
+    c = m.mix(k, lin(196, 194, 188), lin(110, 66, 40))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 11, 5, .7), .45, .75), .35), c, lin(140, 122, 98))
+    ro = m.math('ADD', .16, m.math('ADD', m.math('MULTIPLY', k, .6), m.math('MULTIPLY', m.noise(p, 15, 5, .7), .22)))
+    b = m.bsdf(c, ro, m.bump(k, .0004))
+    b.node.inputs['Metallic'].default_value = 1
+    m.set(b.node.inputs['Metallic'], m.math('SUBTRACT', 1, m.math('MULTIPLY', k, .8)))
+    return m.done(b)
+
+
+def leather(name='旧黑皮', color=None):
+    """磨旧的人造革：皱纹、裂口、磨白的棱"""
+    m = M(name)
+    p = m.obj()
+    v = m.n('ShaderNodeTexVoronoi', {'Vector': m.vadd(p, m.map(m.n('ShaderNodeTexNoise', {'Vector': p, 'Scale': 14.0}).outputs[1], .02)), 'Scale': 120.0}, feature='DISTANCE_TO_EDGE').outputs[0]
+    c = m.mix(m.step(m.noise(p, 7, 6, .7), .35, .7), color or lin(30, 27, 25), lin(66, 58, 50))
+    c = m.mix(m.math('MULTIPLY', m.step(m.noise(p, 18, 6, .7), .56, .7), .7), c, lin(138, 118, 92))
+    h = m.math('ADD', m.math('MULTIPLY', m.step(v, 0, .06), .4), m.noise(p, 20, 6, .7))
+    return m.done(m.bsdf(c, m.math('ADD', .38, m.math('MULTIPLY', m.noise(p, 9, 5), .35)), m.bump(h, .003), **{'Specular_IOR_Level': .4}))
+
+
+def lamp_glass(name='车灯玻璃'):
+    m = M(name)
+    u = m.obj()
+    rib = m.math('SINE', m.math('MULTIPLY', m.sep(u)[0], 420))
+    return m.done(m.bsdf(lin(206, 204, 190), .08, m.bump(rib, .001, .6), **{'Specular_IOR_Level': .7, 'Coat_Weight': 1.0, 'Coat_Roughness': .03}))
+
+
+def bsdf_simple(name, color, rough=.4, metal=0.0, **kw):
+    """一种颜色、干干净净的小件"""
+    m = M(name)
+    return m.done(m.bsdf(color, rough, None, Metallic=metal, **kw))

@@ -8,3 +8,5 @@
 | `painted/mural.png` | 本项目自己画的，`tools/make_mural.py` 生成 | 本项目 | 影背墙瓷砖画 |
 
 重新下载：`python tools/fetch_textures.py`；重新画春联：`python tools/make_couplets.py`
+| `fonts/NotoSansSC.ttf`（不进仓库） | Google Fonts，思源黑体 | SIL OFL 1.1 | 三马车上的字、印刷字 |
+| `painted/shifeng.png` | 本项目自己画的，`tools/make_prints.py` 生成 | 本项目 | 三马车栏板 |

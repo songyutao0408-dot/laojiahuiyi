@@ -32,9 +32,13 @@ SHOTS = {
     'backyard': ((-1.9, 1.45, 3.5), (.4, .95, 7.0), 25, (1920, 1280), 8),
     'impatiens': ((4.75, .85, -2.2), (5.3, .42, -3.7), 48, (1200, 1500), 4),
     'yard_east': ((-3.2, 1.6, 3.6), (3.4, 1.25, -1.4), 24, (1920, 1280), 0),
+    'tricycle': ((1.55, 1.45, 6.1), (-.75, .72, 2.85), 38, (1920, 1280), 8),
+    'tricycle_front': ((2.75, 1.25, 4.3), (.1, .75, 2.9), 40, (1600, 1200), 5.6),
+    'tricycle_wheel': ((.75, .75, 4.6), (.45, .5, 2.9), 50, (1200, 1000), 5.6),
+    'bicycle': ((-4.75, 1.05, 5.35), (-5.85, .55, 3.25), 34, (1600, 1200), 5.6),
     'toilet': ((2.7, 1.7, 5.2), (5.6, .7, 6.9), 28, (1600, 1067), 8),
 }
-PARTS = ('house', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside')
+PARTS = ('house', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
 
 
 def build(parts, light='dusk'):
@@ -45,11 +49,13 @@ def build(parts, light='dusk'):
     from trees import jujube, paulownia, pomegranate
     from yard import water_vat, well
     from lighting import dusk
+    from vehicles import bicycle, tricycle
     jobs = {
         'house': north_house.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
         'ground': yard_ground.build_yard, 'vat': water_vat.build,
         'pomegranate': pomegranate.build, 'jujube': jujube.build, 'well': well.build, 'garden': vegetables.build,
         'backyard': backyard.build, 'outside': outside.build,
+        'cars': lambda: (tricycle.build(), bicycle.build()),
         'trees': lambda: (paulownia.build(0, density=1.1), paulownia.build(1, fine=False, density=1.1, fallen=0, seed=9)),
     }
     for p in parts:
