@@ -59,6 +59,7 @@ class Head:
         """头皮：发根底下染暗，头缝里不露白"""
         i = me.attributes.new('头皮', 'FLOAT', 'POINT')
         w = ease(self.u(V) - np.interp(np.abs(self.az(V)), *zip(*line)), -.03, .10) * ~self.ear(V) * (V[:, 2] > self.eye[2] - .9 * self.U)
+        w = np.maximum(w, ease(self.u(V), .55, .80) * 1.12)
         i.data.foreach_set('value', w.astype('float32'))
 
     def roots(self, n, line, rng, soft=.05):
@@ -93,7 +94,7 @@ class Head:
                 P[i] = P[i] + np.array(n) * (off[i] - s)
         return P
 
-    def grow(self, P, N, L, k, field, off, stiff=.55, clump=.3, cut=None, rng=None, tang=None):
+    def grow(self, P, N, L, k, field, off, stiff=.55, clump=.3, cut=None, rng=None, tang=None, crown=None):
         """field(P, t) → 发丝要走的方向；cut(P) → 到这个高度就剪断"""
         n = len(P)
         X = np.zeros((n, k, 3))
@@ -112,7 +113,10 @@ class Head:
                 f = f - (f * nn).sum(1, keepdims=True) * nn + nn * (tang * (1 - 1.7 * t))
             d = d * stiff + f / np.maximum(np.linalg.norm(f, axis=1, keepdims=True), 1e-9) * (1 - stiff)
             d /= np.linalg.norm(d, axis=1, keepdims=True)
-            q2 = self.push(q + d * step, off * min(1, t * 3.0))
+            o = off * min(1, t * 3.0)
+            if crown is not None:                                         # 发旋那儿薄，往四周慢慢厚起来，头顶才是圆的
+                o = o * (.12 + .88 * ease(np.linalg.norm((q - crown)[:, :2], axis=1), .0, .085))
+            q2 = self.push(q + d * step, o)
             if cut is not None:
                 alive &= q2[:, 2] > cut(q2)
                 q2 = np.where(alive[:, None], q2, q + (q2 - q) * .02)
@@ -180,16 +184,16 @@ class Head:
             o = Q - crown
             o[:, 2] = 0
             o /= np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-6)
-            o[~fr, 1] += .35 * (np.abs(o[~fr, 0]) > .4)
+            o[~fr, 1] += .35 * ease(np.abs(o[~fr, 0]), .0, .8) * ease(-o[~fr, 1], -.5, .3)
             over = ease(self.u(Q), .1, .75)[:, None]
             tuck = ease(self.u(Q), low + .45, low)[:, None] * ~fr[:, None]
             return o * (over * .9 + .06) + self.g * (1.15 - .5 * over) - o * tuck * .5
 
         def cut(Q):
-            z = np.where(fr, brow, low + .10 * ease(np.abs(self.az(Q)), 110, 180)) + .035 * np.sin(np.arange(len(Q)) * 12.9898) * .8
+            z = np.where(fr | (np.abs(self.az(Q)) < 40), brow, low + .10 * ease(np.abs(self.az(Q)), 110, 180)) + .035 * np.sin(np.arange(len(Q)) * 12.9898) * .8
             return self.eye[2] + z * self.U
         off = (.002 + rng.random(len(P)) ** .8 * np.where(fr, .010, .017)) * s
-        X = self.grow(P, N, L * (1 + .05 * rng.random(len(P))), 13, field, off, .5, .16, cut, rng)
+        X = self.grow(P, N, L * (1 + .05 * rng.random(len(P))), 13, field, off, .5, .16, cut, rng, crown=crown)
         return curves(name, self.posed(X), np.full(len(X), .00010), np.full(len(X), .00006), mat, col, f)
 
     def ponytail(self, n, mat, tie, col, f, seed=0, length=.30, brow=.20):

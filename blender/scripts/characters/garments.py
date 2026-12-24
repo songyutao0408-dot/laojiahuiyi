@@ -47,6 +47,56 @@ def laplace(V, F, n=1, k=.5, fix=None):
     return V
 
 
+def tidy(V, F, limit=.40, rounds=3, rest=None):
+    """把布料模拟里揉成一团的碎褶抚平：只动皱得不像话的地方，正常的褶子留着"""
+    E, c = edges(F)
+    n = len(V)
+    d = np.maximum(np.bincount(E.ravel(), minlength=n), 1)
+
+    def avg(X):
+        X = X.reshape(n, -1)
+        S = np.zeros_like(X)
+        np.add.at(S, E[:, 0], X[E[:, 1]])
+        np.add.at(S, E[:, 1], X[E[:, 0]])
+        return S / d[:, None]
+    V = np.asarray(V, float).copy()
+    rim = np.zeros(n, bool)
+    rim[E[c == 1].ravel()] = True
+    near = np.zeros(n)
+    if rest is not None:                                                      # 袖口、裤脚那一圈：先抹顺，再把附近的布理平
+        for l in loops(F):
+            if abs(rest[l, 0].mean()) < .04:
+                continue
+            L = len(l)
+            g = np.exp(-.5 * (np.minimum(np.arange(L), L - np.arange(L)) / (L * .085)) ** 2)
+            V[l] = np.real(np.fft.ifft(np.fft.fft(V[l], axis=0) * (np.fft.fft(g / g.sum()))[:, None], axis=0)) * 1.0
+            near[l] = 1
+        for _ in range(9):
+            near = np.maximum(near, avg(near)[:, 0] * 1.35 * (avg(near)[:, 0] > .1))
+        near = np.clip(near, 0, 1)
+        near[rim] = 0
+        for _ in range(40):
+            V += (avg(V) - V) * (near * .7)[:, None]
+    for _ in range(rounds):
+        l = avg(V)
+        e = np.zeros(n)
+        q = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
+        np.add.at(e, E[:, 0], q)
+        np.add.at(e, E[:, 1], q)
+        r = np.linalg.norm(V - l, axis=1) / np.maximum(e / d, 1e-6)
+        r[rim] = 0
+        m = (r > limit).astype(float)
+        for _ in range(5):
+            m = np.maximum(m, avg(m)[:, 0])
+        m = np.clip(m * 1.6, 0, 1)
+        m[rim] = 0
+        if not m.any():
+            break
+        for _ in range(14):
+            V += (avg(V) - V) * (m * .6)[:, None]
+    return V
+
+
 def normals(V, F):
     n = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
     N = np.zeros_like(V)

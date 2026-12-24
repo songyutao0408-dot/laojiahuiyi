@@ -15,9 +15,9 @@ SKIN = {'father': dict(img='human/skin_old_male.png', tan=(.74, .66, .58), red=.
 
 def bare(sleeve, leg):
     """露在外面的地方：头脖子、袖口以下的胳膊、裤腿以下的腿。躯干、大腿一律不生成（衣服里头是空的）。
-    sleeve / leg：袖子、裤腿盖到哪（0 肩/胯 … 1 手腕/脚踝），最少也盖过上臂四成、大腿一半"""
+    sleeve / leg：袖子、裤腿盖到哪（0 肩/胯 … 1 手腕/脚踝），短袖里头的上臂留一截，免得袖口空着；大腿至少盖过一半"""
     z = data()
-    sleeve, leg = max(sleeve, .28), max(leg, .32)
+    sleeve, leg = max(sleeve - .06, .20), max(leg, .32)
     V, B = z['V'], z['B']
     lead = z['W_i'][np.arange(len(V)), z['W_w'].argmax(1)]
     H = np.array([V[i].mean(0) if len(i) else np.zeros(3) for i in z['head']])
@@ -125,7 +125,11 @@ def person(name, f, col):
     s = o.modifiers.new('细分', 'SUBSURF')
     s.levels = s.render_levels = 1 + FINE
     eyes(h, V, col, f, name)
-    getattr(wear, name)(h, o, np.load(ASSETS / f'{name}.npz'), col, f)
+    from characters.garments import tidy
+    d = dict(np.load(ASSETS / f'{name}.npz'))
+    for k in [k[:-2] for k in d if k.endswith('_P')]:
+        d[k + '_P'] = tidy(d[k + '_P'], d[k + '_F'], rest=d[k + '_R']).astype('float32')
+    getattr(wear, name)(h, o, d, col, f)
     return h
 
 
