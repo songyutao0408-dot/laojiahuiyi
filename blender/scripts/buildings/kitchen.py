@@ -150,5 +150,5 @@ def build():
     fr = lib.wood('厨房门框', lib.lin(112, 84, 58), lib.lin(40, 30, 24), 1.2, .8, grime=(FL, FL + .6))
     plank_door(col, f, d['width'], d['height'], FL, K['wall'], (36,), (None,), board, fr, seed=500, side=lib.plain('厨房门洞', lib.lin(132, 116, 96)), single=True)
     rbox('门口水泥台阶', (1.12, .36, .09), lib.cement('厨房台阶'), col, f, (0, -.19, .02), res=.010, r=.012, seed=3, rough=.004, chips=12, chip_size=.05, big=.006)
-    box('厨房地', X0 + .2, X1 - .1, Y0 + .2, Y1 - .2, -.05, FL, lib.plain('厨房地面', lib.lin(104, 88, 70)), col)
+    box('厨房地', X0 + .2, X1 - .1, Y0 + .2, Y1 - .2, -.05, FL - .035, lib.plain('厨房地面', lib.lin(104, 88, 70)), col)
     things(col, e)

@@ -46,6 +46,10 @@ SHOTS = {
     'east_vats': ((3.55, 1.95, -6.3), (2.15, 1.18, -7.3), 26, (1600, 1200), 0, 5.2),
     'east_bed': ((3.0, 1.95, -7.3), (5.9, .95, -4.9), 24, (1600, 1200), 0, 5.2),
     'gecko': ((5.3, 2.35, -8.0), (5.28, 2.65, -8.82), 60, (1200, 900), 0, 5.2),
+    'k_stove': ((-5.05, 1.72, 1.75), (-6.75, .92, -1.05), 24, (1920, 1280), 0, 4.8),
+    'k_fire': ((-5.05, 1.05, -.15), (-6.2, .55, -.72), 32, (1600, 1200), 5.6, 4.0),
+    'k_shelf': ((-6.95, 1.62, .35), (-4.75, .78, 1.05), 24, (1920, 1280), 0, 5.4),
+    'k_wok': ((-5.55, 1.75, -.25), (-6.65, .82, -1.0), 28, (1600, 1200), 0, 5.2),
     'inner': ((-1.1, 2.0, -4.6), (.25, 1.15, -8.0), 19, (1600, 1200), 0, 5.4),
     'inner_candles': ((-.75, 1.75, -7.0), (.0, .82, -4.4), 21, (1600, 1200), 0, 6.1),
     'inner_cabinets': ((-1.05, 1.75, -6.0), (1.2, 1.32, -6.15), 23, (1600, 1200), 0, 5.9),
@@ -53,7 +57,7 @@ SHOTS = {
     'candle_top': ((-.05, 1.95, -5.55), (.05, 1.02, -4.45), 34, (1600, 1200), 4, 6.2),
     'toilet': ((2.7, 1.7, 5.2), (5.6, .7, 6.9), 28, (1600, 1067), 8),
 }
-PARTS = ('house', 'west', 'east', 'kitchen', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
+PARTS = ('house', 'west', 'east', 'kitchen', 'hearth', 'walls', 'south', 'ground', 'trees', 'vat', 'pomegranate', 'jujube', 'well', 'garden', 'backyard', 'outside', 'cars')
 
 
 def build(parts, light='dusk'):
@@ -61,13 +65,14 @@ def build(parts, light='dusk'):
     from ground import yard_ground
     from garden import backyard, vegetables
     from rooms import east, west
+    from rooms import kitchen as hearth
     from scenery import outside
     from trees import jujube, paulownia, pomegranate
     from yard import water_vat, well
     from lighting import dusk
     from vehicles import bicycle, tricycle
     jobs = {
-        'house': north_house.build, 'west': west.build, 'east': east.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
+        'house': north_house.build, 'west': west.build, 'east': east.build, 'hearth': hearth.build, 'kitchen': kitchen.build, 'walls': earth_walls.build, 'south': south_side.build,
         'ground': yard_ground.build_yard, 'vat': water_vat.build,
         'pomegranate': pomegranate.build, 'jujube': jujube.build, 'well': well.build, 'garden': vegetables.build,
         'backyard': backyard.build, 'outside': outside.build,

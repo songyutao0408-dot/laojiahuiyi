@@ -211,15 +211,15 @@ def washstand(col, f):
     rbox('肥皂', (.062, .040, .020), lib.bsdf_simple('肥皂', L(206, 176, 112), .5, 0, **{'Subsurface_Weight': .3}), col, f, (.0, y - .040, 1.272), res=.006, r=.008, seed=3, rough=.001)
 
 
-def basin(col, f, loc, water=False, s=1.0):
+def basin(col, f, loc, water=False, s=1.0, rim=''):
     """白搪瓷大红口沿的脸盆，盆底一对金鱼"""
     R, r, h = .19 * s, .115 * s, .115 * s
     inn = [(r, .0), (r + .022, .006), (r + .045, .030), (R - .016, .085), (R - .006, h - .004), (R + .004, h)]
     outp = [(R + .004, h), (R + .014, h - .001), (R + .017, h - .005), (R + .013, h - .009), (R, h - .010), (R - .010, .080), (r + .050, .026), (r + .026, .001), (r, -.004)]
-    for name, pr, img in (('盆里', inn, 'painted/basin_in.png'), ('盆外', outp, 'painted/basin_out.png')):
+    for name, pr, img in (('盆里', inn, f'painted/basin_in{rim}.png'), ('盆外', outp, f'painted/basin_out{rim}.png')):
         P, F, U, A, Z = lathe(pr, 90, 160, 0, 1, fine=0)
         v = (Z - Z.min()) / (Z.max() - Z.min())
-        put('洋瓷盆', mesh('洋瓷盆' + name, P, F, np.stack([A / (2 * np.pi), .985 * v + .01], -1)), indoor.enamel('洋瓷' + name + str(int(s * 100)), None, img, chip=.6), col, f, loc)
+        put('洋瓷盆', mesh('洋瓷盆' + name, P, F, np.stack([A / (2 * np.pi), .985 * v + .01], -1)), indoor.enamel('洋瓷' + name + rim + str(int(s * 100)), None, img, chip=.6), col, f, loc)
     n = 60
     A, T = np.meshgrid(np.linspace(0, 2 * np.pi, 100), np.linspace(0, 1, n), indexing='ij')
     for z, flip, img in ((.0004, False, 'painted/basin_fish.png'), (-.004, True, None)):

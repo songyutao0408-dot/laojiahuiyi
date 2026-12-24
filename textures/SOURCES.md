@@ -10,3 +10,7 @@
 重新下载：`python tools/fetch_textures.py`；重新画春联：`python tools/make_couplets.py`
 | `fonts/NotoSansSC.ttf`（不进仓库） | Google Fonts，思源黑体 | SIL OFL 1.1 | 三马车上的字、印刷字 |
 | `painted/shifeng.png` | 本项目自己画的，`tools/make_prints.py` 生成 | 本项目 | 三马车栏板 |
+
+`tools/make_prints.py` 画的（自己画的，没有版权问题）：炕席 mat、缎子被面 satin、印花布 floral、搪瓷盆 basin_*、钟面 dial、喜鹊登梅 magpie、牡丹 peony、喜字 xi、描金 gold、面粉袋 flour、栏板字 shifeng。
+`tools/make_couplets.py` 画的：春联、福字、天地神位、粮缸红纸 grain_0…9。
+里屋的三张挂历直接用 `assets/west-room-inner/calendars/` 里的照片（用户提供）。

@@ -47,7 +47,16 @@ def morning():
 def portals():
     """门窗上的“天光口”：告诉渲染器天光从哪儿进屋，屋里噪点少。只在屋里的机位打开"""
     from core.util import LAYOUT
-    H = LAYOUT['NORTH_HOUSE']
+    H, K = LAYOUT['NORTH_HOUSE'], LAYOUT['KITCHEN']
+    for o in [K['door']] + K['windows']:                              # 厨房的门窗朝东
+        l = bpy.data.lights.new('天光口', 'AREA')
+        l.shape, l.size, l.size_y = 'RECTANGLE', o['width'], o['height']
+        l.cycles.is_portal = True
+        q = bpy.data.objects.new('天光口', l)
+        q.location = (K['rect']['x1'] + .02, -o['z'], K['floor'] + o.get('sill', 0) + o['height'] / 2)
+        q.rotation_euler = (math.radians(90), 0, math.radians(90))
+        q.hide_render = True
+        bpy.context.scene.collection.objects.link(q)
     for r in H['rooms']:
         for o in [r['door']] + r['windows']:
             l = bpy.data.lights.new('天光口', 'AREA')

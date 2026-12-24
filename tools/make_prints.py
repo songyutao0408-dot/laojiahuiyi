@@ -36,6 +36,34 @@ def shifeng():
 
 
 
+def flour():
+    """面粉袋上的红字"""
+    w, h = 800, 1160
+    a = Image.new('L', (w, h), 0)
+    d = ImageDraw.Draw(a)
+    d.text((w / 2, 440), '面 粉', 255, font=black(250), anchor='mm')
+    d.text((w / 2, 760), '25公斤', 255, font=black(130, 700), anchor='mm')
+    for y in (250, 640):
+        d.rectangle((90, y - 6, w - 90, y + 6), fill=255)
+    rng = np.random.default_rng(5)
+    m = np.asarray(a.filter(ImageFilter.GaussianBlur(1.6))) / 255.
+    m = m * (.55 + .4 * cloud(w, h, 90, rng, 5)) * (1 - ss(.66, .74, cloud(w, h, 40, rng, 5)))
+    c = np.array([184, 58, 48.]) * np.ones((h, w, 1))
+    Image.fromarray(np.dstack([c, m * 255]).astype('uint8'), 'RGBA').save(ROOT / 'painted' / 'flour.png')
+
+
+def blue_rim():
+    """厨房那个盆：同样的花，口沿改蓝的"""
+    for n in ('basin_in', 'basin_out'):
+        p = np.asarray(Image.open(ROOT / 'painted' / f'{n}.png').convert('RGBA')).copy()
+        k = p.shape[0] // 7
+        q = p[:k].astype(int)
+        red = (q[..., 0] - q[..., 2] > 60) & (q[..., 0] - q[..., 1] > 60)
+        q[red] = q[red][:, [2, 1, 0, 3]] * [1, 1, .62, 1] + [12, 28, 0, 0]
+        p[:k] = np.clip(q, 0, 255)
+        Image.fromarray(p).save(ROOT / 'painted' / f'{n}_blue.png')
+
+
 SS = 3                                                    # 先画大三倍再缩，边才细
 
 
@@ -322,6 +350,6 @@ def flowers():
 
 
 if __name__ == '__main__':
-    for f in (shifeng, mat, satin, floral, basin, dial, magpie, flowers):
+    for f in (shifeng, mat, satin, floral, basin, dial, magpie, flowers, flour, blue_rim):
         f()
         print(f.__name__)
