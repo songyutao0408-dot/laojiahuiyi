@@ -353,7 +353,7 @@ def glossy(V, F, uv, m):
     """公鸡尾巴、胸脯的黑羽毛是闪蓝绿光的，颜色图里没有这层光，添一点"""
     c = m['color'][..., :3]
     k = np.clip(1 - c.mean(-1, keepdims=True) / .09, 0, 1)
-    m['color'][..., :3] = c + k * np.array([.008, .05, .058], c.dtype)
+    m['color'][..., :3] = c + k * np.array([.012, .08, .09], c.dtype)
 
 
 def ink(X, color, r=.00016, most=.8):

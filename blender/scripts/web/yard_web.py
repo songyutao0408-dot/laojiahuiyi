@@ -4,6 +4,7 @@
 """
 import argparse
 import json
+import os
 import pathlib
 import sys
 import time
@@ -86,6 +87,10 @@ if a.light == 'night':
                 lamp('灯泡光', 'POINT', c, 48 * (.45 if c[0] < -4.4 and c[1] < 3 else 1), (1.0, .66, .34), .018)
 if a.threads:
     bpy.context.scene.render.threads_mode, bpy.context.scene.render.threads = 'FIXED', a.threads
+if os.environ.get('UV2'):                                                               # 只要展开数据，离线查光照图用
+    import pickle
+    pickle.dump([{k: p[k] for k in ('name', 'region', 'rect', 'cut', 'V', 'F', 'uv2')} for p in P.list], open(os.environ['UV2'], 'wb'))
+    sys.exit()
 print(f'合好 {time.time() - t0:.0f}s，挡光的叶子 {len(cast)}', flush=True)
 q = 2 if a.quick else 1
 P.bake_light(a.light, cast, {k: max(v // q, 8) for k, v in dict(yard=14, west=96, east=96, kitchen=96, far=16).items()}, lamps, doors, a.keep.split(','))

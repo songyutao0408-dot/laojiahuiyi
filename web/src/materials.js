@@ -34,15 +34,18 @@ export function lit(m, light, range, kind = '', pow = 2) {
         #ifdef USE_MAP
         { // 走近了贴图不够细：粗糙的东西（土、砖、布）掺一点真尺寸的细颗粒，压缩留下的方块也打散
           vec2 size = vec2(textureSize(map, 0));
-          float big = (1. - smoothstep(.25, 1.1, length(fwidth(vMapUv * size)))) * smoothstep(.72, .88, texture2D(roughnessMap, vRoughnessMapUv).g);
+          float step1 = length(fwidth(vMapUv * size));                        // 一个像素跨几格
+          float dull = smoothstep(.72, .88, texture2D(roughnessMap, vRoughnessMapUv).g);
           vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
           float px = length(fwidth(at)), n = 0.;
+          float big = (1. - smoothstep(.25, 1.1, step1)) * dull;
+          float loose = (1. - smoothstep(1., 2.6, step1)) * dull * smoothstep(.0016, .003, px / step1);     // 只打散粗的：土、墙；布的花纹不动
           vec2 go = vec2(0.);
-          if (big > .01) {
+          if (big + loose > .01) {
             go = vec2(grain(at * 260.), grain(at.zxy * 260. + 7.3)) - .5;
             n = (grain(at * 170.) - .5) * (1. - smoothstep(.002, .006, px)) + (grain(at * 430. + 3.1) - .5) * (1. - smoothstep(.0008, .0024, px)) * .8;
           }
-          jig = go * big * 6. / size;
+          jig = go * loose * 8. / size;
           diffuseColor *= texture2D(map, vMapUv + jig);
           diffuseColor.rgb *= 1. + n * big * .34;
         }

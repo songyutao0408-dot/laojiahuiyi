@@ -339,7 +339,8 @@ def outside(P):
     q = C('院外')
     P.region = 'far'
     g = pick(q, '大地')
-    P.panel('野地', g, (-40, -40, 0), S, E, 80, 80, .05, front=2, back=2, step=1.6, shape=greens.relief(g, (0, 0, 1), up=3))
+    P.panel('野地', g, (-40, -40, 0), S, E, 80, 80, .05, front=2, back=2, step=1.6, shape=greens.relief(g, (0, 0, 1), up=3),
+            ticks=[[40 + s * (a + d) for s in (-1, 1) for d in (0, .15)] for a in (7.2, 8.65)])               # 院墙一圈的地在 15 厘米里抬平，网格要跟上
     P.panel('野地远', g, (-400, -400, -.6), S, E, 800, 800, .8, front=3, back=3, step=100)
     P.prop('远处人家', pick(q, '远处的房', '远处房顶', '远处的窗', '远处院墙'), 1400, 1024, texel=.05, out=.05, dist=.2)
     greens.cards(P, '杨树', pick(q, '杨树叶'), [pick(q, '杨树干')], view='十字', nu=1, nv=1, size=1000, through=.3, sway=0, flat_=True, crop=.9995)

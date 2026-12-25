@@ -107,7 +107,7 @@ class Yard(Pieces):
         """平的一面就是一个长方形；别的各自展开；一个区域排进一张图，每米的像素数差不多"""
         L = [p for p in self.list if p['region'] == region]
         cross = lambda p: np.linalg.norm(np.cross(p['V'][p['F'][:, 1]] - p['V'][p['F'][:, 0]], p['V'][p['F'][:, 2]] - p['V'][p['F'][:, 0]]), axis=1).sum() / 2
-        dim = lambda p: next((k for n, k in (('枝', .3), ('枣树枝', .45), ('远处', .1), ('野地远', .008), ('野地', .06), ('藤', .5), ('卷须', .3), ('女儿墙里', .1), ('后墙', .4), ('西山墙', .5), ('东山墙', .5), ('屋面', .5)) if p['name'].startswith(n)), next((k for n, k in (('发壳', 1.5), ('身', 2.6), ('衣', 2.0), ('大黄', 1.8), ('扣', 2.0)) if p['name'].endswith(n)), 1.0))
+        dim = lambda p: next((k for n, k in (('铺盖', 1.6), ('枝', .3), ('枣树枝', .45), ('远处', .1), ('野地远', .008), ('野地', .06), ('藤', .5), ('卷须', .3), ('女儿墙里', .1), ('后墙', .4), ('西山墙', .5), ('东山墙', .5), ('屋面', .5)) if p['name'].startswith(n)), next((k for n, k in (('发壳', 1.5), ('身', 2.6), ('衣', 2.0), ('大黄', 1.8), ('扣', 2.0)) if p['name'].endswith(n)), 1.0))
         area = sum((p['rect'][0] * p['rect'][1] if p['rect'] else cross(p) * 1.5) * dim(p) ** 2 for p in L)
         d = min(size / area ** .5 * .96, 90)
 
@@ -429,7 +429,7 @@ class Yard(Pieces):
                     np.add.at(s, F[:, k], a[c[:, 1], c[:, 0]] * g[:, None])
                     np.add.at(w, F[:, k], g)
             E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
-            for it in range(8):                                                        # 先把没量着的补上，再抹两遍
+            for it in range(10):                                                        # 先把没量着的补上，再抹两遍
                 t, n = np.zeros_like(s), np.zeros_like(w)
                 for i, j in ((0, 1), (1, 0)):
                     np.add.at(t, E[:, i], s[E[:, j]]), np.add.at(n, E[:, i], w[E[:, j]])
@@ -442,7 +442,7 @@ class Yard(Pieces):
                         np.add.at(d, E[:, i], m[E[:, j]]), np.add.at(c, E[:, i], 1)
                     s = (m * .5 + d / np.maximum(c, 1)[:, None] * .5) * w[:, None]
             L = s / np.maximum(w, 1e-12)[:, None]
-            for u, f in zip(U, F):
+            for edge, u, f in [(e_, u, f) for e_ in (True, False) for u, f in zip(U, F)]:                # 先铺边外的，再写面里头的，窄面才不会被旁边的盖掉
                 lo, hi = np.maximum(np.floor(u.min(0) - 1).astype(int), 0), np.minimum(np.ceil(u.max(0) + 1).astype(int), size - 1)
                 x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1))
                 e, g = u[1] - u[0], u[2] - u[0]
@@ -451,7 +451,7 @@ class Yard(Pieces):
                     continue
                 px, py = x - u[0, 0], y - u[0, 1]
                 b1, b2 = (px * g[1] - py * g[0]) / z, (py * e[0] - px * e[1]) / z
-                pad = 1.2 / max(abs(z) ** .5, 1)
+                pad = 1.2 / max(abs(z) ** .5, 1) if edge else 1e-3
                 k = (b1 > -pad) & (b2 > -pad) & (b1 + b2 < 1 + pad)
                 B = np.clip(np.stack([1 - b1[k] - b2[k], b1[k], b2[k]], -1), 0, 1)
                 a[y[k], x[k]] = (B / np.maximum(B.sum(1, keepdims=True), 1e-9)) @ L[f]

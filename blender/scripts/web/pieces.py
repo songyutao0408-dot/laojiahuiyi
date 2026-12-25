@@ -96,14 +96,15 @@ class Pieces:
                 self._panel(name if nx * ny == 1 else f'{name}_{i}{j}', objs, np.asarray(origin, float) + np.asarray(u, float) * x + np.asarray(v, float) * y, u, v, a, b, texel, hs, **k)
 
     @cached
-    def _panel(self, name, objs, origin, u, v, w, h, texel=.0022, holes=(), front=.1, back=.3, step=None, shape=None, off=0.0, cut='', ao=.05, samples=4, soft=False):
-        """一面平的（或微微起伏的）：shape(x, y) 给出沿法线抬多高，step 是网格多密"""
+    def _panel(self, name, objs, origin, u, v, w, h, texel=.0022, holes=(), front=.1, back=.3, step=None, shape=None, off=0.0, cut='', ao=.05, samples=4, soft=False, ticks=((), ())):
+        """一面平的（或微微起伏的）：shape(x, y) 给出沿法线抬多高，step 是网格多密，ticks 是另加的网格线"""
         t = time.time()
         u, v, o = (np.asarray(q, float) for q in (u, v, origin))
         n = np.cross(u, v)
         m = flat.ortho(objs, tuple(o), tuple(u), tuple(v), w, h, texel / self.k, front, back, tmp=str(self.tmp / f'ortho{self.tag}'), ao=ao, samples=samples)
         if step:
             X, Y = np.linspace(0, w, max(int(w / step), 1) + 1), np.linspace(0, h, max(int(h / step), 1) + 1)
+            X, Y = np.union1d(X, ticks[0]), np.union1d(Y, ticks[1])
         else:
             X = np.array(sorted({0, w, *[q for a in holes for q in a[:2]]}), float)
             Y = np.array(sorted({0, h, *[q for a in holes for q in a[2:]]}), float)
@@ -150,7 +151,7 @@ class Pieces:
             after(V, F, uv, m)
         if feather:                                                                    # 羽毛这么碎的，光照图一格比一片还大；改按太阳和天光直接算
             m['color'][..., 3], m['normal'][..., 3] = 1, .5
-            self.inst.append(dict(tint=[[1] * 3] * 2, name=name, kind='羽毛', cut='', V=V, F=F, uv=uv, N=normals(V, F), M=np.eye(4, dtype='float32')[None], through=0, sway=0))
+            self.inst.append(dict(tint=[[1] * 3] * 2, name=name, kind='羽毛', cut='', V=V, F=F, uv=uv, N=normals(V, F), M=np.eye(4, dtype='float32')[None], through=.3, sway=0))
             self.maps.append((name, m))
         else:
             self.add(name, V, F, uv, m, cut=kind)
