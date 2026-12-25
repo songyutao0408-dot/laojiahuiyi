@@ -328,6 +328,7 @@ def puff(lo, X, body, k=.6):
 def tuck(cloth, then=None, near=.02, by=.005):
     """衣服盖着的皮肤往里收一点，减面以后才不会从布里戳出来。给 prop(after=…) 用"""
     def f(V, F, uv, m):
+        calm(V, F, uv, m)
         if then:
             then(V, F, uv, m)
         t = bvh(cloth)
@@ -339,6 +340,20 @@ def tuck(cloth, then=None, near=.02, by=.005):
                 n += 1
         print(f'    往里收了 {n} 个点', flush=True)
     return f
+
+
+def calm(V, F, uv, m):
+    """真皮肤会透光，毛孔的影子很淡；网页里不透光，起伏压到三成，不然斜着照像砂纸"""
+    n = m['normal']
+    n[..., :3] = (n[..., :3] - [.5, .5, 1]) * .3 + [.5, .5, 1]
+    n[..., 3] = (n[..., 3] - .5) * .3 + .5
+
+
+def glossy(V, F, uv, m):
+    """公鸡尾巴、胸脯的黑羽毛是闪蓝绿光的，颜色图里没有这层光，添一点"""
+    c = m['color'][..., :3]
+    k = np.clip(1 - c.mean(-1, keepdims=True) / .09, 0, 1)
+    m['color'][..., :3] = c + k * np.array([.008, .05, .058], c.dtype)
 
 
 def ink(X, color, r=.00016, most=.8):

@@ -194,6 +194,9 @@ async function region(r, say = () => {}) {
     if (!src) continue
     const cards = i.cut === '镂空', m = (cards ? card : leaf)(material(src.material.name), i.through, i.sway, i.kind === '落叶', i.tint, i.kind === '毛', r === 'far')
     m.envMapIntensity = light.leaf
+    if (/(发|刘海|睫毛)$/.test(i.mesh)) {                             // 细头发丝：半透明叠上去，不然是断断续续的黑线
+      Object.assign(m, { transparent: true, alphaToCoverage: false, depthWrite: false, defines: { ...m.defines, FINE: '' } })
+    }
     const count = low && i.count > 400 ? Math.ceil(i.count * .6) : i.count
     const geo = src.geometry.clone()
     geo.setAttribute('sky', new THREE.InstancedBufferAttribute(new Float32Array(bin, i.offset + i.count * 64, count), 1))

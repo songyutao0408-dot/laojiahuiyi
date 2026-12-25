@@ -141,12 +141,18 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut
         vec2 tx = vMapUv * vec2(textureSize(map, 0));
         float lodAt = .5 * log2(max(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx))), 1e-6));
         diffuseColor *= textureLod(map, vMapUv, clamp(lodAt - .3, 0., ${hair ? '3.' : '4.'}));      // 缩得太小会混进图集里旁边东西的颜色` : '#include <map_fragment>'}
+        #ifdef FINE
+          diffuseColor.a = opacity * textureLod(map, vMapUv, clamp(lodAt, 0., 5.)).a;
+        #endif
         diffuseColor.rgb *= mix(tintA, tintB, vTint);
         ${cut ? `{ // 越远贴图越小，叶子会变瘦，补回来；边上按一个像素的宽度过渡
           vec2 px = vMapUv * vec2(textureSize(map, 0));
           float lod = max(0., .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
           float a = diffuseColor.a * (1. + lod * .22);
           diffuseColor.a = clamp((a - .45) / max(fwidth(a), .02) + .5, 0., 1.);
+          #ifdef FINE
+            diffuseColor.a = smoothstep(.12, .8, a) * .7;
+          #endif
           if (diffuseColor.a < .02) discard;
         }` : ''}`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>

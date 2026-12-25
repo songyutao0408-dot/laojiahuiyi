@@ -652,7 +652,7 @@ def animals(P):
         L = kin(r)
         m = [o for o in L if o.type == 'MESH']
         if base(r) == '大公鸡':
-            P.prop('大公鸡', m, 9000, 1024, out=.004, dist=.015, feather=True)
+            P.prop('大公鸡', m, 9000, 1024, out=.004, dist=.015, feather=True, after=greens.glossy)
             continue
         P.prop(f'小鸡{i}', m, 700, 192, out=.003, dist=.01)
         greens.hair(P, f'小鸡绒{i}', [o for o in L if o.type == 'CURVES'], (.72, .50, .17), 420, .005, 2, body=[o for o in m if base(o) == '小鸡'], dens=12)
