@@ -100,11 +100,27 @@ def modify(o, *mods):
     return o
 
 
-def reduce(name, objs, tris, remesh=None, smooth=2, flip=False):
+def bounds(objs):
+    with only(objs):
+        V, _ = arrays(objs)
+    return V.min(0), V.max(0)
+
+
+def reduce(name, objs, tris, remesh=None, smooth=2, flip=False, clip=None, thin=False):
     """remesh：先按这么细的格子融成一整张皮（许多小件叠在一起、看不见里头的时候用）"""
     from core.util import mesh
+    solid = [m for o in objs for m in o.modifiers if thin and m.type == 'SOLIDIFY']      # 衣服只取一层：两层挨太近，减面以后里层会戳出来
+    for m in solid:
+        m.show_viewport = False
     with only(objs):
         V, F = arrays(objs)
+    for m in solid:
+        m.show_viewport = True
+    if clip:                                                                           # 只要这个盒子里的
+        c = V[F].mean(1)
+        F = F[((c > clip[0]) & (c < clip[1])).all(1)]
+        k, F = np.unique(F, return_inverse=True)
+        V, F = V[k], F.reshape(-1, 3)
     me = mesh(name, V, F[:, ::-1] if flip else F)                                      # flip：原来的面朝里，网页只画正面，要翻过来
     o = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(o)
@@ -116,9 +132,79 @@ def reduce(name, objs, tris, remesh=None, smooth=2, flip=False):
     n = sum(len(p.vertices) - 2 for p in o.data.polygons)
     if n > tris:
         o = modify(o, ('DECIMATE', dict(ratio=tris / n, use_collapse_triangulate=True)))
+    outward(o)
     o.data.materials.clear()
     o.data.shade_smooth()
     return o
+
+
+def drift(o, objs, n=600):
+    """减面走样了没有：原来的面上随便点 n 个点，离低模多远（米）。返回 (九成五以内, 偏出 1 厘米的占几成)"""
+    from mathutils.bvhtree import BVHTree
+    with only(objs):
+        V, F = arrays(objs)
+    T = V[F]
+    a = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
+    rng = np.random.default_rng(1)
+    k = rng.choice(len(F), n, p=a / a.sum())
+    w = rng.dirichlet((1, 1, 1), n)
+    P = np.einsum('ni,nij->nj', w, T[k])
+    v, f = arrays([o])
+    t = BVHTree.FromPolygons(v.tolist(), f.tolist(), all_triangles=True)
+    d = np.array([9 if q is None else q for q in (t.find_nearest(p.tolist())[3] for p in P)])
+    return float(np.quantile(d, .95)), float((d > .01).mean())
+
+
+def outward(o):
+    """面都朝外：网页只画正面。封口的按里外翻；不封口的一片（铁皮、布、瓦）打几条线看哪边敞亮，两边都看得见的补一层背面"""
+    import bmesh
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    b = bmesh.new()
+    b.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    b.faces.ensure_lookup_table()
+    tree = BVHTree.FromBMesh(b)
+    i = np.arange(9) + .5
+    z, a = 1 - i / 9 * .9, i * 2.399963
+    D = np.stack([np.cos(a) * np.sqrt(1 - z * z), np.sin(a) * np.sqrt(1 - z * z), z], -1)
+
+    def clear(f, sign):
+        """从这一面出去，多少线跑得出去"""
+        n = np.array(f.normal) * sign
+        u = np.cross(n, [0, 0, 1] if abs(n[2]) < .9 else [1, 0, 0])
+        u /= max(np.linalg.norm(u), 1e-9)
+        c = f.calc_center_median() + Vector(n * 6e-4)
+        return np.mean([tree.ray_cast(c, Vector(d @ np.stack([u, np.cross(n, u), n])), .6)[3] is None for d in D])
+    seen, turn, both = set(), [], []
+    for f in b.faces:
+        if f.index in seen:
+            continue
+        isle, st = [], [f]
+        seen.add(f.index)
+        while st:
+            g = st.pop()
+            isle.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        st.append(h)
+        if not any(len(e.link_faces) == 1 for g in isle for e in g.edges):
+            continue
+        top = sorted(isle, key=lambda g: -g.calc_area())[:8]
+        w = np.array([g.calc_area() for g in top]) + 1e-12
+        front, back = (np.average([clear(g, s) for g in top], weights=w) for s in (1, -1))
+        if back > front:
+            turn += isle
+        if min(front, back) > .12:
+            both += isle
+    bmesh.ops.reverse_faces(b, faces=turn)
+    if both:
+        q = bmesh.ops.duplicate(b, geom=both)
+        bmesh.ops.reverse_faces(b, faces=[g for g in q['geom'] if isinstance(g, bmesh.types.BMFace)])
+    b.to_mesh(o.data)
+    b.free()
 
 
 def unwrap(o, size=1024, pad=4, layer='UVMap'):
@@ -187,6 +273,8 @@ def bake(low, high, size, out=.02, dist=.05, kinds=('color', 'orm', 'normal'), s
             a = np.empty(size * size * 4, 'float32')
             im.pixels.foreach_get(a)
             res[k] = a.reshape(size, size, 4)[::-1].copy()
+            if k == 'normal':
+                res[k][..., :3] = face_out(res[k][..., :3])
             low.data.materials.clear()
             bpy.data.materials.remove(m)
             bpy.data.images.remove(im)
@@ -194,6 +282,11 @@ def bake(low, high, size, out=.02, dist=.05, kinds=('color', 'orm', 'normal'), s
     bpy.data.objects.remove(one)
     bpy.data.meshes.remove(me)
     return res
+
+
+def face_out(n):
+    """高模朝里的面，法线翻过来"""
+    return np.where(n[..., 2:3] < .5, 1 - n, n)
 
 
 def tube(name, o, nu, nv, knee=2.4, share=.78):

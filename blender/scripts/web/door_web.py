@@ -58,7 +58,7 @@ def capture():
     brick = [o for o in C('北屋_砖墙') if not o.name.startswith('墙心')]
     wall = brick
     P.panel('南墙', wall, (X0, Y, 0), (1, 0, 0), (0, 0, 1), X1 - X0, top, .0024, holes=[(p[0] - X0, p[1] - X0, p[2], p[3]) for p in ops], front=.06, back=.1)
-    P.panel('勒脚', C('北屋_勒脚'), (X0, Y - .02, 0), (1, 0, 0), (0, 0, 1), nh.H['steps']['x0'] - X0, nh.H['plinth'] + .02, .003, front=.05, back=.1, cut=True)
+    P.panel('勒脚', C('北屋_勒脚'), (X0, Y - .02, 0), (1, 0, 0), (0, 0, 1), nh.H['steps']['x0'] - X0, nh.H['plinth'] + .02, .003, front=.05, back=.1, cut='镂空')
     brick0 = brick + [o for o in bpy.data.objects if o.name.startswith(('门洞侧', '门洞顶'))]
     for i, (x0, x1, z0, z1, k) in enumerate(ops):
         d = .4 if k == 'door' else .14

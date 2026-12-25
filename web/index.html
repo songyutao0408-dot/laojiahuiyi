@@ -5,17 +5,40 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>老家院子</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#14100c;color:#f3e6d2;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#14100c;color:#f3e6d2;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;touch-action:none;outline:none}
-#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#14100c;transition:opacity .8s}
+#load{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#14100c;transition:opacity .8s}
 #load h1{font-size:26px;font-weight:500;letter-spacing:.3em;margin:0 0 0 .3em}
 #bar{width:min(260px,60vw);height:3px;background:#3a2c20;border-radius:2px;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:#d8a25a}
 #load.off{opacity:0;pointer-events:none}
 #err{font-size:14px;color:#ffb09a;max-width:80vw}
+.box{position:fixed;background:rgba(24,18,12,.55);border-radius:10px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#views{top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));display:flex;padding:4px;gap:2px}
+#views button{border:0;background:none;color:#f3e6d2;font:inherit;font-size:15px;min-height:40px;padding:0 14px;border-radius:7px;cursor:pointer}
+#views button.on{background:#d8a25a;color:#24180c}
+#views button:focus-visible{outline:2px solid #ffe0a8;outline-offset:1px}
+#compass{top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:48px;height:48px;border-radius:50%}
+#compass i{position:absolute;inset:0;font-style:normal}
+#compass b{position:absolute;left:0;right:0;top:3px;text-align:center;font-size:13px;font-weight:600}
+#compass i:after{content:"";position:absolute;left:50%;top:21px;margin-left:-4px;border:4px solid transparent;border-top:0;border-bottom:13px solid #d8a25a}
+#help{left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 18px;font-size:15px;line-height:1.6;text-align:center;opacity:0;transition:opacity .6s;pointer-events:none;width:max-content;max-width:min(80vw,460px)}
+#help.on{opacity:1}
+#more{left:calc(14px + env(safe-area-inset-left));top:calc(72px + env(safe-area-inset-top));padding:5px 11px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none}
+#more.on{opacity:.85}
+#stick{display:none;left:calc(26px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;touch-action:none}
+#stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(243,230,210,.75)}
+.touch[data-view=walk] #stick{display:block}
+.touch #help{bottom:calc(168px + env(safe-area-inset-bottom))}
+.finger{display:none}.touch .finger{display:inline}.touch .mouse{display:none}
 </style>
 </head>
 <body>
+<div id="compass" class="box" aria-label="指北针"><i><b>北</b></i></div>
+<div id="views" class="box"><button data-v="top">俯视</button><button data-v="orbit">环绕</button><button data-v="walk">走进去</button></div>
+<div id="more" class="box">屋里还在加载</div>
+<div id="help" class="box"><span class="mouse">W A S D 或方向键走，按住 Shift 跑；按住鼠标拖动转头，滚轮看得更宽</span><span class="finger">左下角圆盘走路，在画面上滑动转头，两指捏合看得更宽</span></div>
+<div id="stick" class="box"><i></i></div>
 <div id="load"><h1>老家院子</h1><div id="bar"><i></i></div><div id="err"></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>

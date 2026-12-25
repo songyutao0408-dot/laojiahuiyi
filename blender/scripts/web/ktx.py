@@ -17,24 +17,40 @@ HOW = {
 }
 
 
-def compress(folder, name, out):
+def compress(folder, names, out, small='1'):
+    for n in names.split(','):
+        one(folder, n, out, small == '1')
+
+
+def one(folder, name, out, small):
     env = {**os.environ, 'LD_LIBRARY_PATH': str(K / 'lib')}
     tot = 0
     keep, box = set(), pathlib.Path(folder) / 'ktx'                                    # 压过的存着，图没变就不重压
     box.mkdir(exist_ok=True)
+    jobs = []
     for f in sorted(pathlib.Path(folder).glob(f'{name}[0-9]*_*.png')):
         k = f.stem.split('_')[-1]
-        o = pathlib.Path(out) / (f.stem + '.ktx2')
-        was = box / (hashlib.md5(HOW[k].encode() + f.read_bytes()).hexdigest() + '.ktx2')
+        for s in ('', '_s') if small else ('',):                                       # _s：手机用的，长宽各一半
+            how = HOW[k]
+            if s:
+                how = how.replace('--scale .5', '--scale .25') if '--scale' in how else how + ' --scale .5'
+            o = pathlib.Path(out) / (f.stem + s + '.ktx2')
+            jobs.append((f, how, o, box / (hashlib.md5(how.encode() + f.read_bytes()).hexdigest() + '.ktx2')))
+
+    def go(j):
+        f, how, o, was = j
         if not was.exists():
-            subprocess.run([str(K / 'bin' / 'ktx'), 'create', '--generate-mipmap', *HOW[k].split(), str(f), str(was)], check=True, env=env)
+            subprocess.run([str(K / 'bin' / 'ktx'), 'create', '--generate-mipmap', *how.split(), str(f), str(was)], check=True, env=env)
         shutil.copyfile(was, o)
-        keep.add(o)
-        tot += o.stat().st_size
-        print(f'  压 {o.name} {o.stat().st_size / 1e6:.1f} MB', flush=True)
+        return o
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(int(os.environ.get('JOBS', 4))) as ex:
+        for o in ex.map(go, jobs):
+            keep.add(o)
+            tot += o.stat().st_size * ('_s.' not in o.name)
     for f in set(pathlib.Path(out).glob(f'{name}[0-9]*_*.ktx2')) - keep:
         f.unlink()
-    print(f'贴图一共 {tot / 1e6:.0f} MB', flush=True)
+    print(f'{name} 贴图一共 {tot / 1e6:.0f} MB', flush=True)
 
 
 if __name__ == '__main__':

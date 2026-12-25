@@ -23,7 +23,7 @@ def fill(a, mask, n=6):
         a[k] = s[k] / w[k][:, None]
         m |= k
     if not m.all():
-        a[~m] = a[m].mean(0) if m.any() else .5
+        a[~m] = a[mask].mean(0) if mask.any() else .5
     return a
 
 
@@ -58,10 +58,11 @@ class Atlas:
             for i in range(pages):
                 out[i][k] = np.zeros((S, S, 3 if k == 'orm' else 4), 'uint8')
         for key, m in self.items:
-            m = {k: a.astype('float32') for k, a in m.items()}
+            soft = m.get('soft')                                                   # 半透明的：有一点颜色就算
+            m = {k: a.astype('float32') for k, a in m.items() if k != 'soft'}
             pg, x, y, w, h = spots[key]
             p = pads[key]
-            mask = m['color'][..., 3] > .5
+            mask = m['color'][..., 3] > (.03 if soft is not None else .5)
             for k in ('color', 'orm', 'normal'):
                 a = fill(m[k][..., :3], mask) if not mask.all() else m[k][..., :3]
                 a = np.concatenate([srgb(a), np.clip(m[k][..., 3:], 0, 1)], -1) if k == 'color' else np.concatenate([np.clip(a, 0, 1), np.clip(m[k][..., 3:], 0, 1)], -1) if k == 'normal' else np.clip(a, 0, 1)

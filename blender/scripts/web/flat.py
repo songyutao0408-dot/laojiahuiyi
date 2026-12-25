@@ -91,6 +91,8 @@ class Swap:
             if f is None:
                 f = n.inputs[0].links[0].from_socket if n.inputs[0].is_linked else n.inputs[0].default_value
             L = [i.links[0].from_socket if i.is_linked else None for i in n.inputs[1:3]]
+            if L[1] and L[1].node.name.startswith('远雾'):                               # 远处的雾网页自己算，别拍进颜色里
+                return self.value(L[0])
             (va, aa), (vb, ab) = (self.value(q) if q else (None, 0.0) for q in L)
             if va is None and vb is None:
                 return None, 0.0
@@ -254,6 +256,9 @@ def ortho(objs, origin, u, v, w, h, texel, front=.3, back=.5, kinds=('color', 'o
             with flat(objs, k, {'normal': (tuple(u), tuple(v), tuple(n)), 'orm': ao, 'height': (tuple(origin), tuple(n))}.get(k)):
                 r.filepath = f'{tmp}_{k}.exr'
                 bpy.ops.render.render(write_still=True)
-            out[k] = pixels(r.filepath)
+            out[k] = pixels(r.filepath).copy()
+            if k == 'normal':
+                q = out[k][..., :3]
+                out[k][..., :3] = np.where(q[..., 2:3] < .5, 1 - q, q)
     bpy.data.objects.remove(cam)
     return out

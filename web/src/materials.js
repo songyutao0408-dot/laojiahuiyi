@@ -2,9 +2,17 @@
 import * as THREE from 'three'
 
 export const wind = { value: 0 }
+// 远处的雾：和 Blender 里远处树林的雾是一个颜色
+export const haze = { value: new THREE.Color(.80, .70, .56).multiplyScalar(.62) }
+const HAZE = `
+  { float far = length(vViewPosition), f = 1. - exp(-far / 95.); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, f); }`
+const fogged = s => {
+  s.uniforms.haze = haze
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 haze;').replace('#include <opaque_fragment>', '#include <opaque_fragment>' + HAZE)
+}
 
 // 光照图存的是 sqrt(光/最大值)，8 位也不断层
-export function lit(m, light, range) {
+export function lit(m, light, range, kind = '', pow = 2) {
   m.lightMap = light
   m.lightMapIntensity = 1
   m.envMapIntensity = 1
@@ -12,6 +20,8 @@ export function lit(m, light, range) {
     s.uniforms.lightRange = range
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float lightRange;')
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColor *= mix(1., .35, smoothstep(.55, .85, texelRoughness.g) * (1. - metalnessFactor)); material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);      // 土、砖、布这些粗东西几乎不反光`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         #if NUM_DIR_LIGHTS > 0
           { // 斜着照的时候，凹进去的地方晒不着
@@ -45,6 +55,7 @@ export function lit(m, light, range) {
       .replace('#include <lights_fragment_maps>', `
         #ifdef USE_LIGHTMAP
           vec3 lt = texture2D(lightMap, vLightMapUv).rgb;
+          ${pow === 4 ? 'lt *= lt;' : ''}
           vec3 lightMapIrradiance = lt * lt * lightRange * PI * texelRoughness.r;          // 天光和反弹光；砖缝里再暗一点
           irradiance += lightMapIrradiance;
         #endif
@@ -53,14 +64,24 @@ export function lit(m, light, range) {
           float seen = texelRoughness.r * clamp(dot(lt * lt * lightRange, vec3(.333)) * 2.2, 0., 1.);   // 背光、墙角里反光也暗
           radiance += env * seen;
         #endif`)
+    if (kind === 'far') fogged(s)
+    if (kind === 'glow') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+        outgoingLight = totalDiffuse + totalSpecular + diffuseColor.rgb * diffuseColor.rgb * 6.;            // 炭火自己发亮
+        #include <opaque_fragment>`)
   }
-  m.customProgramCacheKey = () => 'lit'
+  m.customProgramCacheKey = () => 'lit' + kind + pow
   return m
 }
 
-export function leaf(m, through, sway, dry, tint) {
+// 叶片卡：一张带透明边的小片，边上按清楚程度羽化，远了不闪
+export function card(m, through, sway, dry, tint, hair, far) {
+  return leaf(m, through, sway, dry, tint, hair, far, true)
+}
+
+export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut = false) {
   m.side = THREE.DoubleSide
-  m.normalMap = null
+  if (!cut) m.normalMap = null
+  if (cut) { m.alphaTest = 0; m.alphaToCoverage = true }
   m.roughness = .55
   m.roughnessMap = m.metalnessMap = null
   m.metalness = 0
@@ -88,7 +109,16 @@ export function leaf(m, through, sway, dry, tint) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float through; uniform vec3 tintA, tintB; varying float vTint, vSky;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb *= mix(tintA, tintB, vTint);`)
+        diffuseColor.rgb *= mix(tintA, tintB, vTint);
+        ${cut ? `{ // 越远贴图越小，叶子会变瘦，补回来；边上按一个像素的宽度过渡
+          vec2 px = vMapUv * vec2(textureSize(map, 0));
+          float lod = max(0., .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
+          float a = diffuseColor.a * (1. + lod * .22);
+          diffuseColor.a = clamp((a - .45) / max(fwidth(a), .02) + .5, 0., 1.);
+          if (diffuseColor.a < .02) discard;
+        }` : ''}`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColor *= ${hair ? '.3' : '.8'}; material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);`)
       .replace('#include <lights_fragment_begin>', `
         vec3 keepColor = material.diffuseColor;
         material.diffuseColor *= 1. - through;
@@ -107,8 +137,9 @@ export function leaf(m, through, sway, dry, tint) {
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         irradiance *= .18 + vSky * 1.1;                      // 看不见天的地方暗
         radiance *= vSky;`)
+    if (far) fogged(s)
   }
-  m.customProgramCacheKey = () => 'leaf' + sway + dry
+  m.customProgramCacheKey = () => ['leaf', sway, dry, hair, far, cut].join()
   return m
 }
 
