@@ -298,6 +298,7 @@ class Head:
         p = B.copy()
         X2[:, 0] = B - BN * .001
         fw = 1 - ease(np.abs(self.az(B)), 60, 120) * ease(self.c[1] + .02 - B[:, 1], .03, -.03)      # 头缝只分到头顶，后头是整片往下拢
+        fw = fw * ease(np.abs(B[:, 0] - x0) / s, .0, .010)                       # 紧挨着头缝的往后顺，别两边一扒露出窟窿
         d = np.stack([sd * .34 * fw, np.full(len(B), .55), np.full(len(B), .10)], -1) + BN * .5
         d /= np.linalg.norm(d, axis=1, keepdims=True)
         for j in range(1, k):                                                 # 先从头缝往两边、往后走，再收到扎的地方
@@ -368,7 +369,7 @@ class Head:
         C = Kp + np_ * ((T / T[-1] - .5) * .009 * s)[:, None] + (np.cos(T)[:, None] * e1 + np.sin(T)[:, None] * e2) * .0088 * s
         curves('头绳', C[None], [.0017 * s], [.0017 * s], tie, col, f)
 
-    def brows(self, mat, col, f, n=420, thick=1.0, dens=1.0, length=.0085, lift=.0, arch=.3):
+    def brows(self, mat, col, f, n=420, thick=1.0, dens=1.0, length=.0085, lift=.0, arch=.3, r=.00009, sink=.0005):
         """眉毛：从里往外、往上长"""
         rng = np.random.default_rng(3)
         s = self.U / .115
@@ -391,9 +392,9 @@ class Head:
             d /= np.linalg.norm(d, axis=1, keepdims=True)
             v = np.linspace(0, 1, 5)[None, :, None]
             L = (length * s * (.6 + .5 * rng.random(m)))[:, None, None]
-            X.append(o[:, None] - nn[:, None] * .0005 + d[:, None] * L * v + nn[:, None] * L * (.22 * v - .12 * v ** 2))
+            X.append(o[:, None] - nn[:, None] * sink + d[:, None] * L * v + nn[:, None] * L * (.22 * v - .12 * v ** 2))
         X = np.concatenate(X)
-        curves('眉毛', self.posed(X), np.full(len(X), .00009), np.full(len(X), .00003), mat, col, f)
+        curves('眉毛', self.posed(X), np.full(len(X), r), np.full(len(X), .00003), mat, col, f)
 
     def lashes(self, mat, col, f, n=60, scale=1.0):
         """睫毛：沿底模自带的睫毛条长"""

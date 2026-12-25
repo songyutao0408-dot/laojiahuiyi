@@ -198,7 +198,7 @@ def mother(h, body, d, col, f):
     hd = Head(h)
     hm = M.hair('黑头发_母亲', DARK, .28)
     hd.low_tail(34000, hm, M.plain('深红头绳', lin(120, 24, 30), .8), col, f, seed=2, cloth=(np.r_[d['衬衫_P'].astype(float), np.array([v.co for v in co.vertices])], np.r_[d['衬衫_F'], np.array([p.vertices for p in co.polygons]) + len(d['衬衫_P'])]))
-    hd.brows(hm, col, f, n=360, thick=.62, length=.0068, arch=.42)
+    hd.brows(hm, col, f, n=760, thick=.62, length=.0060, arch=.46, r=.000042, sink=-.0006)
     hd.lashes(hm, col, f, 70, 1)
 
 
