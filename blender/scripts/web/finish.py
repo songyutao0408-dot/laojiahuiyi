@@ -204,14 +204,16 @@ class Yard(Pieces):
         return out
 
     # ------------------------------------------------------------ 烘光
-    def bake_light(self, light, casters, samples, lamps=(), portals=()):
+    def bake_light(self, light, casters, samples, lamps=(), portals=(), keep=()):
         """天光、灯、火（直接+反弹）和太阳的反弹光，两遍加起来；太阳直射留给网页实时算"""
         sc = bpy.context.scene
         suns = [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
-        geo = hashlib.md5(b''.join(np.asarray(p[k], 'float32').tobytes() for p in self.list for k in ('V', 'uv2')) + f'{self.sizes}'.encode()).hexdigest()
         for r, objs in self.objs.items():
             done = self.tmp / f'{light}_{r}_light.txt'
-            mark = f'{geo} {samples[r]} {len(casters)}'
+            geo = hashlib.md5(b''.join(np.asarray(p[k], 'float32').tobytes() for p in self.list if p['region'] == r for k in ('V', 'uv2')) + f'{self.sizes}'.encode()).hexdigest()      # 只看这个区自己变没变
+            mark = f'{geo} {samples[r]}'
+            if done.exists() and r in keep:
+                done.write_text(mark)
             if done.exists() and done.read_text() == mark:
                 print(f'  {r} 的光没变，用上回的', flush=True)
                 continue
@@ -406,6 +408,54 @@ class Yard(Pieces):
         return info
 
     # ------------------------------------------------------------ 光照图、天空、反光
+    def soft(self, r, a, hid):
+        """人、动物、被褥这些圆乎乎的：光照先收到顶点上、抹匀，再铺回去。拼缝、噪点、一个面一个面的亮暗都没了"""
+        size = self.sizes[r]
+        for p in self.list:
+            if p['region'] != r or p['rect'] or not (p['name'].endswith(('身', '衣', '发壳', '枕头', '铺盖', '被垛')) or '缸' in p['name'] or p['name'].startswith(('大黄', '猪0', '猪1', '小鸡'))):
+                continue
+            U = p['uv2'].reshape(-1, 3, 2) * size
+            U = np.stack([U[..., 0] - .5, size - U[..., 1] - .5], -1)
+            q, inv = np.unique(np.round(p['V'], 4), axis=0, return_inverse=True)
+            F = inv.ravel()[p['F']]
+            T = p['V'][p['F']]
+            area = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
+            s, w = np.zeros((len(q), 3)), np.zeros(len(q))
+            for b in ((.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.45, .45, .1), (.1, .45, .45), (.45, .1, .45), (1 / 3, 1 / 3, 1 / 3)):
+                c = np.clip(np.einsum('nij,i->nj', U, b).round().astype(int), 0, size - 1)
+                ok = ~hid[c[:, 1], c[:, 0]]
+                for k in range(3):
+                    g = area * b[k] * ok
+                    np.add.at(s, F[:, k], a[c[:, 1], c[:, 0]] * g[:, None])
+                    np.add.at(w, F[:, k], g)
+            E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+            for it in range(8):                                                        # 先把没量着的补上，再抹两遍
+                t, n = np.zeros_like(s), np.zeros_like(w)
+                for i, j in ((0, 1), (1, 0)):
+                    np.add.at(t, E[:, i], s[E[:, j]]), np.add.at(n, E[:, i], w[E[:, j]])
+                lack = w <= 1e-12
+                s[lack], w[lack] = t[lack], n[lack]
+                if it > 5:
+                    m, d = s / np.maximum(w, 1e-12)[:, None], np.zeros_like(s)
+                    c = np.zeros(len(w))
+                    for i, j in ((0, 1), (1, 0)):
+                        np.add.at(d, E[:, i], m[E[:, j]]), np.add.at(c, E[:, i], 1)
+                    s = (m * .5 + d / np.maximum(c, 1)[:, None] * .5) * w[:, None]
+            L = s / np.maximum(w, 1e-12)[:, None]
+            for u, f in zip(U, F):
+                lo, hi = np.maximum(np.floor(u.min(0) - 1).astype(int), 0), np.minimum(np.ceil(u.max(0) + 1).astype(int), size - 1)
+                x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1))
+                e, g = u[1] - u[0], u[2] - u[0]
+                z = e[0] * g[1] - e[1] * g[0]
+                if abs(z) < 1e-6:
+                    continue
+                px, py = x - u[0, 0], y - u[0, 1]
+                b1, b2 = (px * g[1] - py * g[0]) / z, (py * e[0] - px * e[1]) / z
+                pad = 1.2 / max(abs(z) ** .5, 1)
+                k = (b1 > -pad) & (b2 > -pad) & (b1 + b2 < 1 + pad)
+                B = np.clip(np.stack([1 - b1[k] - b2[k], b1[k], b2[k]], -1), 0, 1)
+                a[y[k], x[k]] = (B / np.maximum(B.sum(1, keepdims=True), 1e-9)) @ L[f]
+
     def save_light(self, folder, light, eye, rooms, casters, lamps=(), panes=(), leaf=.6):
         """光照图开方压成 8 位；天空和各屋四周各拍一张全景（半精度）；太阳的方向、颜色写进 json"""
         from PIL import Image
@@ -418,11 +468,16 @@ class Yard(Pieces):
             a = np.load(self.tmp / f'{light}_{r}_light.npy')
             on = a[..., 3] > .5
             hid = on & (np.load(self.tmp / f'{light}_{r}_near.npy') < .3)              # 压在别的东西底下的点：从旁边看得见的地方补，墙角、衣襟才没有黑边
+            c = np.concatenate([p['uv2'].reshape(-1, 3, 2).mean(1) for p in self.list if p['region'] == r and not p['cut']])      # 沿用上回的光时，确认位置对得上
+            c = np.clip((c * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
+            if on[c[:, 1], c[:, 0]].mean() < .85:
+                print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
             a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
+            self.soft(r, a, hid)
             if r == 'kitchen':                                                         # 灶口跟前的柴离火太近，压一压，不然白成一片
-                k = 25 * max(float(np.median(a.max(-1)[on])), 1e-5)
+                k = 9 * max(float(np.median(a.max(-1)[on])), 1e-5)
                 m = a.max(-1, keepdims=True)
-                a = np.where(m > k, a / np.maximum(m, 1e-9) * k * (1 + np.log(np.maximum(m / k, 1)) * .8), a)
+                a = np.where(m > k, a / np.maximum(m, 1e-9) * k * (1 + np.log(np.maximum(m / k, 1)) * .5), a)
             rng = float(np.percentile(a.max(-1)[on], 99.7 if r in ('yard', 'far') else 99.95))
             pw = 2 if r in ('yard', 'far') else 4                                      # 屋里亮的地方极亮、暗的地方极暗，多开一次方
             Image.fromarray((np.clip(a / rng, 0, 1) ** (1 / pw) * 255 + .5).astype('uint8')).save(folder / f'{light}_{r}.webp', quality=93, method=5)

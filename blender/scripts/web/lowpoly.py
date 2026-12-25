@@ -107,7 +107,7 @@ def bounds(objs):
     return V.min(0), V.max(0)
 
 
-def reduce(name, objs, tris, remesh=None, smooth=2, flip=False, clip=None, thin=False):
+def reduce(name, objs, tris, remesh=None, smooth=2, flip=False, clip=None, thin=False, double=True):
     """remesh：先按这么细的格子融成一整张皮（许多小件叠在一起、看不见里头的时候用）"""
     from core.util import mesh
     solid = [m for o in objs for m in o.modifiers if thin and m.type == 'SOLIDIFY']      # 衣服只取一层：两层挨太近，减面以后里层会戳出来
@@ -133,7 +133,7 @@ def reduce(name, objs, tris, remesh=None, smooth=2, flip=False, clip=None, thin=
     n = sum(len(p.vertices) - 2 for p in o.data.polygons)
     if n > tris:
         o = modify(o, ('DECIMATE', dict(ratio=tris / n, use_collapse_triangulate=True)))
-    outward(o, not name.endswith('身_低'))                                              # 身体里头看不见，不补背面
+    outward(o, double and not name.endswith('身_低'))                                              # 身体里头看不见，不补背面
     o.data.materials.clear()
     o.data.shade_smooth()
     return o

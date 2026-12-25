@@ -19,6 +19,7 @@ ap.add_argument('--light', default='dusk')
 ap.add_argument('--out', default='web/public/models')
 ap.add_argument('--parts', default='')
 ap.add_argument('--quick', action='store_true', help='光照图小、采样少，只看对不对')
+ap.add_argument('--keep', default='', help='这几个区的光不重烘，用上回的（几何没动、只是别的区改了）')
 ap.add_argument('--threads', type=int, default=0)
 a = ap.parse_args()
 t0 = time.time()
@@ -87,7 +88,7 @@ if a.threads:
     bpy.context.scene.render.threads_mode, bpy.context.scene.render.threads = 'FIXED', a.threads
 print(f'合好 {time.time() - t0:.0f}s，挡光的叶子 {len(cast)}', flush=True)
 q = 2 if a.quick else 1
-P.bake_light(a.light, cast, {k: max(v // q, 8) for k, v in dict(yard=14, west=96, east=96, kitchen=96, far=16).items()}, lamps, doors)
+P.bake_light(a.light, cast, {k: max(v // q, 8) for k, v in dict(yard=14, west=96, east=96, kitchen=96, far=16).items()}, lamps, doors, a.keep.split(','))
 
 
 def ground(x, z):

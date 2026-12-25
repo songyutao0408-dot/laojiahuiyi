@@ -60,6 +60,12 @@ const input = makeInput(cv, $('#stick'))
 let view = '', walk = null, yaw = -Math.PI / 2, pitch = 0, fov = 68, bob = 0, tip = 0
 const fixed = q.get('cam') ? q.get('cam').split(',').map(Number) : null
 
+const HELP = {                                                    // 用鼠标的、用手指的
+  walk: ['W A S D 或方向键走，按住 Shift 跑；按住鼠标拖动转头，滚轮看得更宽', '左下角圆盘走路，画面上滑动转头，两指捏合看得更宽'],
+  orbit: ['按住鼠标拖动转着看，滚轮拉近拉远', '一根手指转着看，两指捏合拉近拉远'],
+  top: ['按住鼠标拖动挪位置，滚轮拉近拉远', '一根手指挪位置，两指捏合拉近拉远'],
+}
+
 function setView(v) {
   if (v === view) return
   view = v
@@ -68,10 +74,11 @@ function setView(v) {
   input.on = v === 'walk'
   orbit.enabled = v !== 'walk'
   camera.up.set(0, 1, 0)
+  $('#help').textContent = HELP[v][+document.body.classList.contains('touch')]
+  $('#help').classList.add('on')
+  tip = performance.now() + 6000
   if (v === 'walk') {
     camera.fov = fov = wide()
-    tip = performance.now() + 7000
-    $('#help').classList.add('on')
   } else if (v === 'top') {                                      // 上北，能放大、能拖
     camera.fov = 32
     const tall = innerWidth / innerHeight < .9
@@ -173,7 +180,7 @@ async function region(r, say = () => {}) {
     if (o.name.startsWith('叶_')) continue
     const cut = kind(o.material.name)[1]
     o.material = material(o.material.name)
-    lit(o.material, lmap, range, r === 'far' ? 'far' : cut === '亮' ? 'glow' : '', L.pow || 2)
+    lit(o.material, lmap, range, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', L.pow || 2)
     o.material.shadowSide = THREE.DoubleSide
     o.castShadow = cut !== '纱' && r !== 'far' || o.name.startsWith('far')
     o.receiveShadow = true
@@ -269,8 +276,8 @@ async function start() {
   softShadows(low ? 'low' : 'high', 69 * Math.tan((light.sun.angle || .5) * Math.PI / 360) / (2 * rad))
   Object.assign(sun.shadow.camera, { left: -rad, right: rad, top: rad, bottom: -rad, near: 1, far: 70 })
   sun.shadow.mapSize.setScalar(low ? 2048 : 4096)
-  sun.shadow.bias = -.0001
-  sun.shadow.normalBias = .008
+  sun.shadow.bias = -.00012
+  sun.shadow.normalBias = .012
   aim(0, 0)
   scene.add(sun, sun.target)
 
@@ -324,7 +331,7 @@ let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
 const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return 0
   const L = light.regions[at === 'inner' ? 'west' : at]
-  return Math.max(0, Math.min(7, Math.log2(.2 / L.mean) - .5)) + (at === 'inner' ? .6 : 0)
+  return Math.max(0, Math.min(7, Math.log2(.2 / L.mean) - .5)) + ({ inner: .6, kitchen: .7 }[at] || 0)
 }
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)

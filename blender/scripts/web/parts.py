@@ -182,7 +182,7 @@ def walls(P):
             if i < n - 1:
                 hi[ax] = a[ax] + (b[ax] - a[ax]) * (i + 1) / n
             nm = f'{o.name}{i}'
-            P.prop(nm, [o], None, None, out=.035, dist=.09, texel=.0046, most=1600, low=lambda: lowpoly.reduce(nm + '低', [o], int(2600 * (hi - lo)[ax] / 5), clip=(lo, hi)))
+            P.prop(nm, [o], None, None, out=.035, dist=.09, texel=.0037, most=1600, low=lambda: lowpoly.reduce(nm + '低', [o], int(2600 * (hi - lo)[ax] / 5), clip=(lo, hi), double=False))
     P.solid = False
     greens.cards(P, '墙头草', C('墙头草'), view='十字', nu=1, nv=2, size=224, through=.3, sway=.8)
     g = C('大门')
@@ -452,7 +452,8 @@ def hearth(P):
     P.prop('灶膛', pick(q, '灶膛'), 600, 512)
     P.solid = False
     P.prop('铁锅', pick(q, '大铁锅', '锅里的水'), 1800, 768)
-    P.prop('炭', pick(q, '炭', '灶里的柴'), 2400, 512, out=.004, dist=.02, kind='亮')
+    P.prop('炭', pick(q, '炭'), 2000, 512, out=.004, dist=.02, kind='亮')
+    P.prop('灶里的柴', pick(q, '灶里的柴'), 500, 384, out=.004, dist=.02)
     P.prop('屋里烟囱', pick(q, '屋里烟囱'), 700, 640)
     done = ('厨房n', '厨房s', '厨房w', '厨房e', '砖', '灰缝', '厨房土地', '灶前的灰', '厨房顶', '檩条', '洞侧', '洞顶', '窗台', '灶台正面', '灶台南面', '灶面', '灶膛', '大铁锅', '锅里的水', '炭', '灶里的柴', '屋里烟囱', '火苗', '灯泡', '灯丝')
     pots = [o for o in q if base(o) in ('锅耳', '盖口布', '扎口绳', '碗边', '粗瓷碗', '盆底', '洋瓷盆')]
@@ -540,7 +541,7 @@ def east(P):
     P.prop('粮食面', pick(q, '粮食面'), 200, 300)
     G = units(q, root=('东北屋', '壁虎北', '壁虎东', '壁虎南'), skip=done, join=[('床', '床腿', '床腿顶', '床头横', '床头棂', '床帮', '床板'), ('铺盖', '褥子', '粗布床单', '棉花被', '枕头')])
     P.solid0 = False
-    every(P, '东', G, opt={'粮缸': dict(tris=1500, size=768, **s), '床': dict(tris=1800, size=900, **s), '铺盖': dict(tris=3600, size=1200), '棉花': dict(tris=2600, size=700, out=.02, dist=.08), '麻袋': dict(tris=1200, size=512), '壁虎': dict(tris=700, size=128, out=.003, dist=.01), '盖': dict(size=512), '瓢': dict(tris=600, size=256)})
+    every(P, '东', G, opt={'粮缸': dict(tris=1500, size=768, **s), '床': dict(tris=1800, size=900, **s), '铺盖': dict(tris=3600, size=1200, out=.004, dist=.03), '棉花': dict(tris=2600, size=700, out=.02, dist=.08), '麻袋': dict(tris=1200, size=512), '壁虎': dict(tris=700, size=128, out=.003, dist=.01), '盖': dict(size=512), '瓢': dict(tris=600, size=256)})
     for i, o in enumerate(pick(q, '蛛网')):
         X = np.array([o.matrix_world @ v.co for v in o.data.vertices])
         n = np.linalg.svd(X - X.mean(0), full_matrices=False)[2][2]
@@ -588,7 +589,7 @@ def family(P):
         knob = [o for o in M if base(o) in ('扣子', '扣子线')]
         cloth = [o for o in M if o not in stool + wash + water + rest + body + knob]
         P.solid = True
-        P.prop(f'{n}衣', cloth, 6000 if n in ('father', 'mother', 'girl') else 4200, 1400 if n in ('father', 'mother') else 1024, out=.006, dist=.02, ao=.02, thin=True)
+        P.prop(f'{n}衣', cloth, 6000 if n in ('father', 'mother', 'girl') else 4200, 1400 if n in ('father', 'mother') else 1024, out=.006, dist=.02, ao=.02, thin=True, after=greens.unbury)
         P.solid = False
         if knob:                                                                       # 扣子跟衣服一起减面会成小黑三角
             P.prop(f'{n}扣', knob, 90 * sum(base(o) == '扣子' for o in knob), 256, out=.002, dist=.006, ao=.002)

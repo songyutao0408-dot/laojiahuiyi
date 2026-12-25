@@ -267,12 +267,12 @@ def cap(P, name, objs, color, body, center, tris=2600, size=1024, voxel=.0045, f
     b.free()
     lo.data.shade_smooth()
     fine = X[rng.permutation(len(X))[:60000]]
-    hi = ribbons('发丝', fine, (fine - np.asarray(center))[:, 4:5], .0011, np.asarray(color[:3]) * .7)
+    hi = ribbons('发丝', fine, (fine - np.asarray(center))[:, 4:5], .0011, np.asarray(color[:3]) * .5)
     size = max(int(size * P.k / 8), 4) * 8
     lowpoly.unwrap(lo, size, 4)
     m = lowpoly.bake(lo, [hi], size, .012, .035, kinds=('color', 'normal'), margin=6)
     hit = (m['color'][..., :3].max(-1) > 0) & (m['color'][..., 3] > .5)
-    m['orm'] = np.ones_like(m['color']) * np.array([1, .5, 0, 1], 'float32')
+    m['orm'] = np.ones_like(m['color']) * np.array([1, .48, 0, 1], 'float32')
     thick = atlas.blur(hit.astype('float32'), max(int(4 * P.k), 1)) > .45                                            # 头发密的地方，丝缝里垫上暗色，不透
     for k, v in (('color', np.r_[np.asarray(color[:3]) * .55, 1]), ('orm', [.7, .5, 0, 1]), ('normal', [.5, .5, 1, .5])):
         m[k][~hit] = v
@@ -282,9 +282,17 @@ def cap(P, name, objs, color, body, center, tris=2600, size=1024, voxel=.0045, f
     print(f'  发壳 {name} {len(X)} 根 → {len(F)} 面 {size}²', flush=True)
 
 
+def unbury(V, F, uv, m):
+    """几层衣服叠在一起，有几处互相陷进去，量出来全黑，露在外头就是一块黑斑：用旁边的补"""
+    r, ok = m['orm'][..., :1].astype('float32'), m['orm'][..., :3].max(-1) > 0
+    good = ok & (atlas.blur((r[..., 0] < .12).astype('float32'), 1) < .01)
+    m['orm'][..., 0] = np.where(ok, atlas.fill(np.repeat(r, 3, -1), good, 24)[..., 0] * .7 + .3, 0)
+
+
 def soft_ao(V, F, uv, m):
     """毛一根挨一根，互相挡得发花，抬匀"""
     m['orm'][..., 0] = np.where(m['orm'][..., :3].max(-1) > 0, .75 + .25 * m['orm'][..., 0], 0)
+    m['orm'][..., 1] = np.where(m['orm'][..., 1] > .3, np.maximum(m['orm'][..., 1], .92), m['orm'][..., 1])      # 毛不反光；鼻头、眼珠还是亮的
     m['normal'][..., :3] = m['normal'][..., :3] * .45 + np.array([.5, .5, 1]) * .55       # 毛尖的起伏太碎，亮点会闪
 
 

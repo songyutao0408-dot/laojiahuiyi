@@ -11,6 +11,16 @@ const fogged = s => {
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 haze;').replace('#include <opaque_fragment>', '#include <opaque_fragment>' + HAZE)
 }
 
+// 三维的平滑随机数，跟着东西的真实位置走
+const GRAIN = `
+vec2 jig = vec2(0.);
+float spot(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float grain(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(spot(i), spot(i + vec3(1,0,0)), f.x), mix(spot(i + vec3(0,1,0)), spot(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(spot(i + vec3(0,0,1)), spot(i + vec3(1,0,1)), f.x), mix(spot(i + vec3(0,1,1)), spot(i + vec3(1,1,1)), f.x), f.y), f.z);
+}`
+
 // 光照图存的是 sqrt(光/最大值)，8 位也不断层
 export function lit(m, light, range, kind = '', pow = 2) {
   m.lightMap = light
@@ -19,9 +29,28 @@ export function lit(m, light, range, kind = '', pow = 2) {
   m.onBeforeCompile = s => {
     s.uniforms.lightRange = range
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float lightRange;')
+      .replace('#include <common>', '#include <common>\nuniform float lightRange;' + GRAIN)
+      .replace('#include <map_fragment>', kind === 'far' || kind === 'glow' ? '#include <map_fragment>' : `
+        #ifdef USE_MAP
+        { // 走近了贴图不够细：粗糙的东西（土、砖、布）掺一点真尺寸的细颗粒，压缩留下的方块也打散
+          vec2 size = vec2(textureSize(map, 0));
+          float big = (1. - smoothstep(.25, 1.1, length(fwidth(vMapUv * size)))) * smoothstep(.72, .88, texture2D(roughnessMap, vRoughnessMapUv).g);
+          vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
+          float px = length(fwidth(at)), n = 0.;
+          vec2 go = vec2(0.);
+          if (big > .01) {
+            go = vec2(grain(at * 260.), grain(at.zxy * 260. + 7.3)) - .5;
+            n = (grain(at * 170.) - .5) * (1. - smoothstep(.002, .006, px)) + (grain(at * 430. + 3.1) - .5) * (1. - smoothstep(.0008, .0024, px)) * .8;
+          }
+          jig = go * big * 6. / size;
+          diffuseColor *= texture2D(map, vMapUv + jig);
+          diffuseColor.rgb *= 1. + n * big * .34;
+        }
+        #endif`)
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv )', 'vNormalMapUv + jig )'))
+      .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replaceAll('vRoughnessMapUv )', 'vRoughnessMapUv + jig )'))
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-        material.specularColor *= mix(1., .35, smoothstep(.55, .85, texelRoughness.g) * (1. - metalnessFactor)); material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);      // 土、砖、布这些粗东西几乎不反光`)
+        material.specularColor *= mix(1., .35, smoothstep(.55, .85, texelRoughness.g) * (1. - metalnessFactor))${kind === 'cut' ? ' * .4' : ''}; material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);      // 土、砖、布这些粗东西几乎不反光`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         #if NUM_DIR_LIGHTS > 0
           { // 斜着照的时候，凹进去的地方晒不着
@@ -38,10 +67,10 @@ export function lit(m, light, range, kind = '', pow = 2) {
                 if (up > .05 && abs(det) > 1e-14 && length(px) < .02) {
                   vec3 T = (px * uy.y - py * ux.y) / det, B = (py * ux.x - px * uy.x) / det;       // 贴图走一格，世界里走多远
                   vec2 go = vec2(dot(L, T) / dot(T, T), dot(L, B) / dot(B, B));                    // 朝太阳走一米，贴图上走多少
-                  float h0 = texture2D(normalMap, vNormalMapUv).a, sh = 0., j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+                  float h0 = texture2D(normalMap, vNormalMapUv + jig).a, sh = 0., j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
                   for (int i = 0; i < 8; i++) {
                     float d = (float(i) + .3 + j) / 8. * .022 / max(up, .3);                         // 最多看 2 厘米高的坎
-                    float h = textureLod(normalMap, vNormalMapUv + go * d, 0.).a;
+                    float h = textureLod(normalMap, vNormalMapUv + jig + go * d, 0.).a;
                     sh = max(sh, clamp(((h - h0) * .05 - d * up - .0006) / .0016, 0., 1.));
                   }
                   dent = min(dent, 1. - sh);
@@ -66,7 +95,7 @@ export function lit(m, light, range, kind = '', pow = 2) {
         #endif`)
     if (kind === 'far') fogged(s)
     if (kind === 'glow') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
-        outgoingLight = totalDiffuse + totalSpecular + diffuseColor.rgb * diffuseColor.rgb * 6.;            // 炭火自己发亮
+        outgoingLight = totalDiffuse + totalSpecular + diffuseColor.rgb * diffuseColor.rgb * .5;            // 炭火自己发亮
         #include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => 'lit' + kind + pow
