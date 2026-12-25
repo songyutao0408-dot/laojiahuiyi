@@ -131,7 +131,8 @@ class Pieces:
         A, B = np.meshgrid(X, Y, indexing='ij')
         P = o + A.reshape(-1, 1) * u + B.reshape(-1, 1) * v + n * off
         if disc:
-            d = P - (o + n * ((np.asarray(disc[0]) - o) @ n))
+            d = P - np.asarray(disc[0], float)
+            d = d - np.outer(d @ n, n)
             q = np.linalg.norm(d, axis=1)
             F = F[(q[F] < disc[1]).any(1)]
             P = P - d * (1 - disc[1] / np.maximum(q, disc[1]))[:, None]

@@ -33,11 +33,13 @@ pip install xatlas; python tools/fetch_ktx.py; (cd web && npm install)         #
 python blender/scripts/web/look.py web/public/models                            # 颜色查找表（AgX），一次就行
 python blender/scripts/web/capture.py walls --tmp 夹 --scale 1                  # 拍一个部分（共 19 个，名字见 parts.ALL）；--redo 大门扇 只重拍这几件
 python blender/scripts/web/peek.py 夹 1 图.png "mother*" 1.55,1.05,1.35,.33,.48,-.05 45    # 不烘光先看拍得对不对，半分钟
-python blender/scripts/web/yard_web.py --tmp 夹 --scale 1 --out web/public/models   # 拼大图、烘光、导出；--quick 看个大概
+python blender/scripts/web/yard_web.py --tmp 夹 --scale 1 --out web/public/models   # 只改了一个区，别的加 --keep yard,west,far 沿用旧光（那几个区的形状不能动过）； 拼大图、烘光、导出；--quick 看个大概
 python blender/scripts/web/ktx.py 夹 yard,far,west,east,kitchen web/public/models   # 压贴图（等上一步说“全部”再跑，不然新模型配旧光）
 node web/pack.mjs web/public/models yard,far,west,east,kitchen                  # 压模型
 (cd web && npx vite build) && node tools/web_shots.mjs 图夹 yard_east,gate_out 3   # 按成品图的机位连拍，并排对比
 node tools/walk_test.mjs web/public/models/yard.json                            # 走路自检：每间屋都进得去、不穿墙
+node tools/web_views.mjs 图夹                                                     # 三种视角、手机竖屏带界面各截一张，手机真按摇杆走
+node tools/web_walk.mjs 出.mp4 960 540 进门                                     # 录走路视频：进门 / 里屋 / 厨房 / 东边
 node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                            # 量线性亮度，和三维软件对数
 ```
 
@@ -88,6 +90,12 @@ node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                      
 - 羽毛这种比光照格子还碎的，`prop(..., feather=True)`，不走光照图
 - 压在别的东西底下的光照点用 8 毫米的遮挡判断（`_near.npy`），不能拿“是不是 0”判断，屋里采样少时噪点也是 0
 - 重拍（capture）同一个部分不能同时开两遍，会互相覆盖
+- 皮肤、衣服的起伏在网页里要压淡（`greens.calm`，皮肤三成、布四成），不然斜着照像砂纸、像撕破
+- 几层衣服互相陷进去的地方遮挡量成 0，露在外头就是黑斑：`greens.unbury`
+- 圆乎乎的东西（人、动物、被褥）光照要收到顶点上抹匀：`finish.soft`
+- 走近了的马赛克是压缩留下的方块，`materials.js` 里的 grain 按真尺寸打散；只打散土墙这类粗贴图，布的花纹不能动
+- 材质用了 TexCoord 的 Normal（喜鹊、面粉袋的字），看的是自己的朝向，改过以后要重拍
+- 量“谁挡人”只看包围框会把散开的草梢也算上，改了东西要跑 walk_test，再录一段走路看顺不顺
 - 毛发、叶子的贴图缩小级数要限制，不然会混进图集里旁边东西的颜色（头发发红、狗发白）
 
 ## 下次注意
