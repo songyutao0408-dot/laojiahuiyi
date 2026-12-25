@@ -185,10 +185,11 @@ def vest(h, d, k, mats, col, f, vneck=.17, hem=-.050, thick=.0045):
     c = R[F].mean(1)
     sh = abs(h.j('upperarm01.L')[0])
     zn = h.j('neck01')[2]
-    fr = c[:, 1] < h.j('neck01')[1] + .005
+    fr = (c[:, 1] < h.j('neck01')[1] + .005) & (normals(R, F)[F].mean(1)[:, 1] < .25)      # 前片（后领口别也剪成 V）
     v = np.where(fr, zn - vneck * s + np.abs(c[:, 0]) * vneck / .068, 9)            # V 领
     nk = np.hypot(c[:, 0], (c[:, 1] - h.j('neck01')[1]) * .9) > .078 * s
-    arm = np.abs(c[:, 0]) < sh * (.99 - .10 * np.exp(-((c[:, 2] - zn + .16 * s) / (.09 * s)) ** 2))
+    nk |= ~fr & (c[:, 2] < zn + .004)                                            # 后领口齐着脖子根
+    arm = (np.abs(c[:, 0]) < sh * (.99 - .10 * np.exp(-((c[:, 2] - zn + .16 * s) / (.09 * s)) ** 2))) | (c[:, 2] < zn - .30 * s)                                # 胯比肩膀宽的地方别剪掉
     keep = (c[:, 2] < v) & nk & arm & (c[:, 2] > h.j('upperleg01.L')[2] + hem * s) & ((part[F] == 1).sum(1) < 3)
     G = F[keep]
     # 只留最大一块
@@ -219,10 +220,18 @@ def vest(h, d, k, mats, col, f, vneck=.17, hem=-.050, thick=.0045):
         if it < 3:
             Q = laplace(Q, G, 3, .5)
     l = min((x for x in loops(G) if len(x) > 30), key=lambda x: Rq[x, 2].mean())        # 罗纹收着下摆：把波浪拉平
-    dl = ring(Q[l], 160) + normals(Q, G)[l] * .004 - Q[l]
+    ax = unit(h.R[data()['B']['spine05']] @ np.array([0, 0, 1.0]))
+    dl = ((ring(Q[l], 160) - Q[l]) @ ax)[:, None] * ax + normals(Q, G)[l] * .004      # 只把高低拉平，不往里缩
     dd = ((Rq[:, None, :] - Rq[l][None]) ** 2).sum(-1)
     j = dd.argmin(1)
     Q = Q + dl[j] * (1 - ease(np.sqrt(dd[np.arange(len(Q)), j]), 0, .075 * s))[:, None]
+    for _ in range(2):                                                          # 拉平以后又陷进衬衫里的，再垫出来
+        for i in range(len(Q)):
+            q, nn, _, dist = bv.find_nearest(Q[i])
+            sd = (Q[i] - np.array(q)) @ np.array(nn)
+            if sd < .006 * s and dist < .03:
+                Q[i] += np.array(nn) * (.006 * s - sd)
+        Q = laplace(Q, G, 1, .3)
     D = {'背心_P': Q, '背心_F': G, '背心_UV': uv, '背心_part': np.zeros(len(Q), int), '背心_R': Rq}
     from characters.build import garment
     garment('父亲', D, '背心', knit, col, f, thick, height=1.72)
@@ -231,7 +240,7 @@ def vest(h, d, k, mats, col, f, vneck=.17, hem=-.050, thick=.0045):
             continue
         z = Rq[L, 2].mean()
         hemline = z < h.j('spine04')[2]
-        band('罗纹', Q, G, L, .058 * s if hemline else .024 * s, .0085, rib, col, f, into=.30 if hemline else .45, n=420, sm=300 if hemline else 30, off=.003, axis=-unit(h.R[data()['B']['spine05']] @ np.array([0, 0, 1.0])) if hemline else None)
+        band('罗纹', Q, G, L, .058 * s if hemline else .024 * s, .0085, rib, col, f, into=.30 if hemline else .45, n=420, sm=60 if hemline else 30, off=.003, axis=-unit(h.R[data()['B']['spine05']] @ np.array([0, 0, 1.0])) if hemline else None)
     fit = Fit(D, '背心')
     z0, z1 = h.j('upperleg01.L')[2] + (hem - .005) * s, zn - (vneck - .012) * s
     strip('门襟', fit, .0, z0, z1, .030 * s, .0052, rib, col, f)

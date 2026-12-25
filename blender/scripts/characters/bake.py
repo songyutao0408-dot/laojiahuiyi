@@ -23,7 +23,8 @@ def wardrobe(name, h):
     cot = dict(mass=.16, tension=22, bending=.35, damping=6)
     thick = dict(mass=.32, tension=30, bending=2.2, damping=9)
     if name == 'father':
-        return {'裤子': (G.trousers(h, .985, .030, .14, taper=.55), thick), '衬衫': (G.top(h, .975, .03, .026, sleeve_ease=.026), cot)}
+        h.period = .045                                                         # 毛背心格子的大小
+        return {'裤子': (G.trousers(h, .985, .022, .14, taper=.55), dict(thick, goal=.04)), '衬衫': (G.top(h, .975, .03, .018, sleeve_ease=.018), dict(cot, goal=.04))}
     if name == 'mother':
         return {'裤子': (G.trousers(h, .95, .010, .16), dict(thick, goal=.42)), '衬衫': (G.top(h, .52, .07, .018, sleeve_ease=.008), dict(cot, goal=.34))}
     if name == 'girl':

@@ -163,7 +163,7 @@ def limb(h, V, kind):
     return t, a, r
 
 
-def base(h, levels=2, smooth=6):
+def base(h, levels=2, smooth=6, legs=True):
     """紧身衣底子，细分好、分好胳膊 / 腿 / 身子"""
     z = data()
     F = group('helper-tights')[0]
@@ -189,15 +189,18 @@ def base(h, levels=2, smooth=6):
     LA = np.linalg.norm(h.j('lowerarm01.L') - h.j('upperarm01.L')) + np.linalg.norm(h.j('wrist.L') - h.j('lowerarm01.L'))
     uv = np.stack([np.arctan2(V[:, 0], -(V[:, 1] - .0)) * .165 * h.height / 1.7, V[:, 2]], -1)
     # 肩膀上头是平的：竖着的线顺着肩膀翻到后背去，横着的按左右量，格子才不打转
-    r, z0 = .085 * h.height / 1.7, h.j('upperarm01.L')[2] - .035
+    r, z0, per = .085 * h.height / 1.7, h.j('upperarm01.L')[2] - .035, getattr(h, 'period', .0085)
+    turn_ = np.round((np.pi * r + 2 * z0) / per) * per                             # 格子大小的整数倍，前后片才接得上
+    r = (turn_ - 2 * z0) / np.pi
     th = np.arctan2(np.maximum(V[:, 2] - z0, 0), -(V[:, 1] - h.j('neck01')[1]))
     back = V[:, 1] > h.j('neck01')[1]
-    turn_ = np.round((np.pi * r + 2 * z0) / .0085) * .0085
     w = ease(V[:, 2], z0 - .06, z0 + .02)
     up = V[:, 2] > z0
     uv[:, 0] = np.where(back, uv[:, 0], uv[:, 0] * (1 - w) + V[:, 0] * w)
     uv[:, 1] = np.where(up, z0 + r * th, np.where(back, turn_ - V[:, 2], V[:, 2])) if len(V) else uv[:, 1]
     uv = np.where((part == 1)[:, None], np.stack([aa * .055 * h.height / 1.7, 3 - ta * LA], -1), uv)
+    if not legs:                                                               # 上衣下摆盖在胯上的那截还是身子的布
+        part = np.where(part == 2, 0, part)
     uv = np.where((part == 2)[:, None], np.stack([al * .085 * h.height / 1.7 + 2 * np.sign(V[:, 0]), V[:, 2]], -1), uv)
     c = Cloth(V, F, Wi, Ww, uv, part)
     c.arm, c.leg = ease(arm, .1, .9), ease(leg, .1, .9)
@@ -213,7 +216,7 @@ def soft(c, w, a, b):
 
 def top(h, sleeve=.97, hem=.0, ease_=.020, neck=.012, sleeve_ease=.018):
     """上衣。sleeve：袖长（0..1）；hem：下摆比胯低多少（米）；ease_：放宽多少"""
-    b = base(h)
+    b = base(h, legs=False)
     zh, zn = h.j('upperleg01.L')[2] - hem, h.j('neck01')[2]
     V = b.V
     fc = V[b.F].mean(1)

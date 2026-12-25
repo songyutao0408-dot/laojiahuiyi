@@ -8,7 +8,7 @@ from core.shapes import frame, put
 from core.util import collection, grid_faces, mesh
 from materials import people
 
-SKIN = {'father': dict(img='human/skin_old_male.png', tan=(.74, .66, .58), red=.26, old=.6, sat=.68, wrinkle=1.0), 'mother': dict(img='human/skin_young_female.png', tan=(.90, .84, .78), red=.18, sat=.95),
+SKIN = {'father': dict(img='human/skin_young_male.png', tan=(.66, .535, .42), red=.28, sat=.80), 'mother': dict(img='human/skin_young_female.png', tan=(.90, .84, .78), red=.18, sat=.95),
         'girl': dict(img='human/skin_young_female.png', tan=(.88, .82, .76), red=.2, sat=.95), 'boy6': dict(img='human/skin_young_male.png', tan=(.84, .76, .68), red=.24, sat=.95),
         'boy8': dict(img='human/skin_young_male.png', tan=(.76, .67, .58), red=.22, sat=.95)}
 
@@ -171,6 +171,37 @@ def under(name, h, V, d, gap=.004):
     return V, out
 
 
+SLIT = ((.135, .030), (.196, -.085))                                              # 左裤兜口：两头的（横向位置，比胯高多少），站直时量
+
+
+def pocket(h, V, d, side='L'):
+    """左手插兜：兜口斜线前头的手收到裤子底下，裤子在手背那儿鼓起来一点"""
+    from mathutils.bvhtree import BVHTree
+
+    from characters.garments import normals
+    P, R, F = d['裤子_P'].astype(float), d['裤子_R'], d['裤子_F']
+    z = data()
+    lead = z['W_i'][np.arange(len(V)), z['W_w'].argmax(1)]
+    hand = np.nonzero(np.isin(lead, [i for b, i in z['B'].items() if b.endswith('.' + side) and b.startswith(('wrist', 'metac', 'finger'))]))[0]
+    zj = h.j('upperleg01.L')[2]
+    (x0, z0), (x1, z1) = SLIT
+    front = lambda x, y: (x < np.interp(y, [z1, z0], [x1, x0]) + .003) | (y < z1)                  # 兜口斜线朝前、朝下那边
+    k = (h.at(f'finger2-1.{side}') + h.at(f'finger4-1.{side}') + h.at(f'wrist.{side}')) / 3
+    N = normals(P, F)
+    g = np.exp(-(np.linalg.norm(P - k, axis=1) / .055) ** 2) * front(R[:, 0] - .004, R[:, 2] - zj) * (R[:, 0] > 0)
+    P = P + N * (.026 * g)[:, None]
+    d['裤子_P'] = P.astype('float32')
+    T = BVHTree.FromPolygons(P.tolist(), F.tolist())
+    for i in hand:
+        for _ in range(4):
+            q, n, f, _ = T.find_nearest(V[i])
+            s = (V[i] - np.array(q)) @ np.array(n)
+            if s < -.004 or not front(R[F[f], 0].mean(), R[F[f], 2].mean() - zj):
+                break
+            V[i] -= np.array(n) * (s + .005)
+    return V
+
+
 def person(name, f, col):
     from characters import wear
     from characters.hair import Head
@@ -181,6 +212,8 @@ def person(name, f, col):
     for k in [k[:-2] for k in d if k.endswith('_P')]:
         d[k + '_P'] = settled(name, d, k).astype('float32')
     V, _ = under(name, h, h.skin(), d)
+    if name == 'father':
+        V = pocket(h, V, d)
     me, rest = body_mesh('身体' + name, V, *COVER[name], shod(h, name), h)
     Head(h).scalp(me, rest, wear.LINE[name])
     o = put('身体', me, people.skin('皮肤' + name, **SKIN[name]), col, f)

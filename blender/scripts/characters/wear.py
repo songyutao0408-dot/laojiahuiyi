@@ -9,7 +9,7 @@ from characters.human import data, group, unit
 from materials import people as M
 from materials.lib import lin
 
-LINE = {'father': [(0, .74), (22, .74), (38, .84), (52, .72), (64, .40), (76, .10), (88, -.18), (104, -.10), (125, -.40), (180, -.66)]}
+LINE = {'father': [(0, .60), (18, .61), (34, .66), (46, .60), (56, .44), (66, .28), (76, .08), (88, -.18), (104, -.10), (125, -.40), (180, -.66)]}
 DARK = (.0035, .003, .003)
 
 
@@ -144,7 +144,7 @@ def hems(h, d, k, mat, col, f, w=.02, t=.0032, which=None, into=.96, off=.0004):
 def father(h, body, d, col, f):
     shirt = M.fabric('淡紫灰衬衫', lin(160, 153, 175), worn=.12, crease=.011, rough=.92)
     pants = M.fabric('黑运动裤', lin(20, 20, 24), sheen=.18, rough=.75, worn=.07, crease=.006)
-    knit = M.fabric('藏青格子毛背心', lin(34, 42, 66), plaid(lin(30, 38, 62), lin(104, 114, 138), lin(120, 44, 48)), sheen=.35, rough=.95, thick=.005, knit=True, worn=.1)
+    knit = M.fabric('藏青格子毛背心', lin(24, 28, 44), plaid(lin(22, 26, 42), lin(40, 45, 70), lin(54, 56, 80)), sheen=.35, rough=.95, thick=.005, knit=True, worn=.1)
     rib = M.fabric('藏青罗纹', lin(28, 34, 54), sheen=.35, rough=.95, thick=.008, knit=True, worn=.1)
     white, black = M.plain('白线', lin(214, 210, 200), .8), M.plain('黑扣子', lin(22, 20, 22), .28)
     garment('father', d, '裤子', pants, col, f, .0022)
@@ -169,18 +169,19 @@ def father(h, body, d, col, f):
     from core.shapes import put
     from core.util import grid_faces, mesh
     put('小白标', mesh('小白标', G, grid_faces(8, 6)), white, col, f)
-    x, z = np.linspace(.098, .150, 30), np.linspace(.045, -.075, 30)                 # 左边裤兜口
-    C = fp(fp.front(x, h.j('upperleg01.L')[2] + z), .004)[0]
-    dress.ribbon('兜口', C, unit(np.cross(C[-1] - C[0], fp(fp.front(.12, h.j('upperleg01.L')[2] - .02))[1][0])), .014, .003, pants, col, f)
+    from characters.build import SLIT
+    x, z = (np.linspace(SLIT[0][i], SLIT[1][i], 30) for i in (0, 1))                 # 左边裤兜口
+    C = fp(fp.front(x, h.j('upperleg01.L')[2] + z), .003)[0]
+    dress.ribbon('兜口', C, unit(np.cross(C[-1] - C[0], fp(fp.front(.12, h.j('upperleg01.L')[2] - .02))[1][0])), .011, .0025, pants, col, f)
     sock(h, col, f, M.fabric('深灰袜子', lin(52, 52, 58), knit=True))
     for s in 'LR':
         dress.shoe(h, s, 'sneaker', (M.fabric('黑运动鞋面', lin(24, 24, 27), sheen=.2, rough=.6, worn=.35), M.plain('运动鞋底', lin(58, 57, 56), .7, dust=.5), M.plain('黑鞋带', lin(30, 30, 32), .85)), col, f)
     hd = Head(h)
-    hm = M.hair('黑头发_父亲', DARK, .34, grey=.07)
-    hd.short(32000, LINE['father'], .050, .016, hm, col, f, back=1, rise=.42, seed=1)
-    hd.brows(hm, col, f, n=560, thick=1.35, dens=1.1, length=.010, lift=-.0015, arch=.25)
+    hm = M.hair('黑头发_父亲', DARK, .30)
+    hd.short(42000, LINE['father'], .058, .015, hm, col, f, back=1, rise=.85, seed=1, part=.030, r=.000105)
+    hd.brows(hm, col, f, n=820, thick=1.05, length=.0078, lift=-.0008, arch=.24, r=.000044, sink=-.0006)
     hd.lashes(hm, col, f, 50, .8)
-    hd.stubble(M.hair('胡茬', (.03, .027, .025), .5, grey=.5), col, f)
+    hd.stubble(M.hair('胡茬', (.03, .027, .025), .5), col, f, n=2200, long=.0005)
 
 
 def mother(h, body, d, col, f):

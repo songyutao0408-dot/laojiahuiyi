@@ -41,8 +41,8 @@ def check(name):
         d = (c - a) / np.linalg.norm(c - a)
         x = h.V[i] - a
         return np.percentile(np.linalg.norm(x - (x @ d)[:, None] * d, axis=1), 70)
-    W = 1.0
-    for q in 'LR':
+    W, free = 1.0, ('L',) if name == 'father' else ()                             # 父亲左手插在兜里，本来就挨着腿
+    for q in [q for q in 'LR' if q not in free]:
         arm = [('upperarm01', 'lowerarm01'), ('lowerarm01', 'wrist')]
         for r in 'LR':
             for a, b in arm:

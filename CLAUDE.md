@@ -33,7 +33,7 @@ FINE=1 python ...                                                             # 
 - 材质都在 `materials/lib.py`；砖和灰缝共用 `weather()`，雨水印、泛碱才能连成一片。
 - 造型工具在 `core/shapes.py`：`frame()` 局部坐标架、`Bricks` 砌墙（墙角咬槎用 toothed）、`skin` 残留的灰皮、`lathe` 旋转体、`tube` 管子、`Merge` 合并小件。
 - 四档时间、星空、灯泡、薄雾、炊烟都在 `lighting/times.py`。
-- 人：`characters/`。`cast` 五个人的体型，`poses` 姿势，`garments` 裁衣服，`bake` 布料模拟（结果存 `blender/assets/people/*.npz`，入库），`wear` 穿戴，`hair` 头发，`family` 摆进院子。**改了姿势或衣服要重新 bake**；衣服底下的身体不生成（短袖、挽袖的胳膊要一直长到肩膀，不然袖口里露断茬）；脸是调出来的，不照照片。
+- 人：`characters/`。`cast` 五个人的体型，`poses` 姿势，`garments` 裁衣服，`bake` 布料模拟（结果存 `blender/assets/people/*.npz`，入库），`wear` 穿戴，`hair` 头发，`family` 摆进院子。**改了姿势或衣服要重新 bake**；衣服底下的身体不生成（短袖、挽袖的胳膊要一直长到肩膀，不然袖口里露断茬）；脸是调出来的，不贴照片；父亲三十六七岁、母亲三十出头（用户定的，照片是父亲快七十岁拍的，要往年轻里调）。
 - **人改完一定要凑近、绕一圈看**（前后左右、胳膊肘、袖口、板凳），只看远景会漏：母亲就这样漏过胳膊穿腿、坐空、袖子和胳膊断开。
 - 动物：`animals/`。`clay` 捏形体，毛是一根根的发丝，公鸡羽毛是一片片的。
 - 光：`lighting/dusk.py`（`morning()` 是早晨，看朝东的厨房用）。灯的太阳高度 35°，天空里的太阳 16°。

@@ -143,13 +143,15 @@ class Head:
         return ((X.reshape(-1, 3) - self.H) @ self.R.T + self.O).reshape(X.shape)
 
     # -------------------------------------------------------- 发型
-    def short(self, n, line, top, side, mat, col, f, back=1.0, rise=.35, seed=0, whorl=None, name='头发', clump=.35, r=.00012):
+    def short(self, n, line, top, side, mat, col, f, back=1.0, rise=.35, seed=0, whorl=None, name='头发', clump=.35, r=.00012, part=None):
         """短发。back：头顶往后梳（1）还是往前趴（-1）；whorl：从头顶旋往四周"""
         rng = np.random.default_rng(seed)
         P, N = self.roots(n, line, rng)
         a, u = np.abs(self.az(P)), self.u(P)
         w = ease(u, .45, .85)
         L = (side + (top - side) * w) * (.75 + .5 * rng.random(len(P)))
+        if part is not None:                                                      # 前头长、头顶往后渐短，后脑勺才不翘
+            L *= 1 - .62 * ease(P[:, 1] - self.c[1], -.035, .035)
         hw = whorl if whorl is not None else self.c + [.01, .045 * self.U / .115, self.U]
 
         def field(Q, t):
@@ -157,7 +159,10 @@ class Head:
             wq = ease(uq, .4, .8)[:, None]
             up = np.zeros_like(Q)
             up[:, 2] = 1
-            if back > 0:
+            if back > 0 and part is not None:                                 # 偏分：头缝在一边，长的那边斜着往后梳
+                x = (Q[:, 0] - part) / .02
+                tp = np.stack([np.where(x > 0, .75, -.85) * np.clip(np.abs(x), .25, 1), np.full(len(Q), .80), rise * (1 - 1.6 * t) * (1 - 1.5 * ease(Q[:, 1] - self.c[1], -.02, .05))], -1)
+            elif back > 0:
                 tp = np.stack([(Q[:, 0] - .015) * 5.0, np.ones(len(Q)), np.full(len(Q), rise * (1 - 1.6 * t))], -1)
             else:
                 tp = Q - hw
@@ -418,7 +423,7 @@ class Head:
         X = np.array(X)
         curves('睫毛', self.posed(X), np.full(len(X), .00004), np.full(len(X), .00001), mat, col, f)
 
-    def stubble(self, mat, col, f, n=2600):
+    def stubble(self, mat, col, f, n=2600, long=.0009):
         """胡茬：嘴唇上头、下巴"""
         rng = np.random.default_rng(9)
         s = self.U / .115
@@ -436,5 +441,5 @@ class Head:
         P, N = P[~lip], N[~lip]
         v = np.linspace(0, 1, 3)[None, :, None]
         d = N + np.array([0, 0, -.7]) + rng.normal(size=P.shape) * .2
-        X = P[:, None] + d[:, None] * v * .0009
+        X = P[:, None] + d[:, None] * v * long
         curves('胡茬', self.posed(X), np.full(len(X), .00004), np.full(len(X), .00003), mat, col, f)
