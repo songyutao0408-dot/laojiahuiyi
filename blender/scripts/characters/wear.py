@@ -46,6 +46,15 @@ def sock(h, col, f, mat, top=.10):
     G = inv.reshape(F.shape)
     P = laplace(V[u], G, 10, .5)
     P = P + normals(P, G) * .003
+    from mathutils.bvhtree import BVHTree
+    bv = BVHTree.FromPolygons(V[u].tolist(), G.tolist())                        # 抹平以后会缩：缩进皮肤里的（脚踝骨、后跟）顶出来
+    for _ in range(3):
+        for i, p in enumerate(P):
+            q, n, _, _ = bv.find_nearest(p)
+            e = (p - np.array(q)) @ np.array(n)
+            if e < .003:
+                P[i] = p + np.array(n) * (.003 - e)
+        P = laplace(P, G, 1, .2)
     Q = h.skin(P, z['W_i'][u], z['W_w'][u])
     o = put('袜子', mesh('袜子', Q, G, np.stack([np.arctan2(P[:, 1], P[:, 0]) * .04, P[:, 2]], -1)), mat, col, f)
     s = o.modifiers.new('细分', 'SUBSURF')
