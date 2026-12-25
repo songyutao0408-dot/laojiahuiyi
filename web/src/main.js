@@ -5,7 +5,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { loadLook, makeOutput } from './look.js'
 import { softShadows } from './shadow.js'
-import { card, glass, leaf, lit, wind } from './materials.js'
+import { card, fire, glass, leaf, lit, wind } from './materials.js'
 import { EYE, makeWalk, whereAt } from './walk.js'
 import { makeInput } from './input.js'
 
@@ -164,8 +164,8 @@ async function region(r, say = () => {}) {
     x.anisotropy = max
     ;(maps[p] ||= {})[k] = x
   })))
-  const L = light.regions[r], range = { value: L.range }
-  R[r] = { env: envMap, range: L.range, mean: L.mean, group: new THREE.Group() }
+  const L = light.regions[r], range = { value: L.range }, gain = { value: 1 }
+  R[r] = { gain, env: envMap, range: L.range, mean: L.mean, group: new THREE.Group() }
   const kind = n => { const i = n.lastIndexOf('_'); return i < 0 ? [n, ''] : [n.slice(0, i), n.slice(i + 1)] }
   const material = name => {
     const [page, cut] = kind(name), m = maps[page]
@@ -180,7 +180,7 @@ async function region(r, say = () => {}) {
     if (o.name.startsWith('叶_')) continue
     const cut = kind(o.material.name)[1]
     o.material = material(o.material.name)
-    lit(o.material, lmap, range, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', L.pow || 2)
+    lit(o.material, lmap, range, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', L.pow || 2, gain, r === 'kitchen' ? L.mean : 0)
     o.material.shadowSide = THREE.DoubleSide
     o.castShadow = cut !== '纱' && r !== 'far' || o.name.startsWith('far')
     o.receiveShadow = true
@@ -192,7 +192,7 @@ async function region(r, say = () => {}) {
   for (const i of I.instances) {
     const src = parts[i.mesh]
     if (!src) continue
-    const cards = i.cut === '镂空', m = (cards ? card : leaf)(material(src.material.name), i.through, i.sway, i.kind === '落叶', i.tint, i.kind === '毛', r === 'far')
+    const cards = i.cut === '镂空', m = (cards ? card : leaf)(material(src.material.name), i.through, i.sway, i.kind === '落叶', i.tint, i.kind === '毛', r === 'far', gain)
     m.envMapIntensity = light.leaf
     if (/(发|刘海|睫毛)$/.test(i.mesh)) {                             // 细头发丝：半透明叠上去，不然是断断续续的黑线
       Object.assign(m, { transparent: true, alphaToCoverage: false, depthWrite: false, defines: { ...m.defines, FINE: '' } })
@@ -313,6 +313,7 @@ async function start() {
     camera.position.set(...c.slice(0, 3)); camera.lookAt(...c.slice(3))
     const at = whereAt(...c.slice(0, 3))
     out.uniforms.exposure.value = 2 ** (light.exposure + (at === 'yard' ? e : EV(at)))            // 屋里按人眼适应后的亮度
+    fire.value = 2.2 / out.uniforms.exposure.value
     dirty = 1
     draw(8)
     renderer.getContext().finish()
@@ -334,7 +335,7 @@ let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
 const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return 0
   const L = light.regions[at === 'inner' ? 'west' : at]
-  return Math.max(0, Math.min(7, Math.log2(.2 / L.mean) - .5)) + ({ inner: .6, kitchen: .7 }[at] || 0)
+  return Math.max(0, Math.min(7, Math.log2(.2 / L.mean) - .5)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
 }
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)
@@ -365,10 +366,24 @@ app.tick = tick
 function expose(dt) {
   const c = camera.position, at = whereAt(c.x, c.y, c.z)
   app.at = at
-  let want = light.exposure + (q.get('ev') ? +q.get('ev') : EV(at))
+  let e = EV(at)
+  if (at === 'yard' && view === 'walk') {                        // 走到门口往里看，眼睛先适应一半，不会一脚迈进黑屋子
+    camera.getWorldDirection(face)
+    for (const [r, x, z, dx, dz] of [['west', -3.75, -4.1, 0, -1], ['east', 3.75, -4.1, 0, -1], ['kitchen', -4.6, -.75, -1, 0]]) {
+      const near = 1 - Math.min(1, Math.max(0, Math.hypot(c.x - x, c.z - z) - .4) / 1.5), at = Math.max(0, (face.x * dx + face.z * dz - .3) / .7)
+      e = Math.max(e, Math.min(EV(r), 1.2) * near * at)
+    }
+  }
+  let want = light.exposure + (q.get('ev') ? +q.get('ev') : e)
   if (time === 'night') want = light.exposure
-  ev = ev === null || fixed ? want : ev + (want - ev) * (1 - Math.exp(-dt * 2.2))
+  ev = ev === null || fixed ? want : ev + (want - ev) * (1 - Math.exp(-dt * 3))
   out.uniforms.exposure.value = 2 ** ev
+  const now = ev - light.exposure
+  for (const r in R) {                                           // 别的屋子各按各的亮度，往现在的亮度上靠一半
+    const own = r === (at === 'inner' ? 'west' : at) ? now : EV(r === 'far' ? 'yard' : r)
+    R[r].gain.value = view === 'walk' && !fixed ? 2 ** ((own - now) * (r === 'yard' || r === 'far' ? .35 : .5)) : 1
+  }
+  fire.value = 2.2 / out.uniforms.exposure.value
 }
 
 function draw(time) {

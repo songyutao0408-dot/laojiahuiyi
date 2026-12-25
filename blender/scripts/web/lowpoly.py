@@ -107,8 +107,15 @@ def bounds(objs):
     return V.min(0), V.max(0)
 
 
-def reduce(name, objs, tris, remesh=None, smooth=2, flip=False, clip=None, thin=False, double=True):
-    """remesh：先按这么细的格子融成一整张皮（许多小件叠在一起、看不见里头的时候用）"""
+def reduce(name, objs, tris, remesh=None, smooth=2, flip=False, clip=None, thin=False, double=True, fine=()):
+    """remesh：先按这么细的格子融成一整张皮（许多小件叠在一起、看不见里头的时候用）。fine：{名字: 面数}，门环这种小圆件单独减，不然跟着大块减成六边形"""
+    small = [o for o in objs if o.name.split('.')[0] in fine]
+    if small:
+        big = reduce(name, [o for o in objs if o not in small], tris, remesh, smooth, flip, clip, thin, double)
+        more = [reduce(f'{name}_{i}', [o], fine[o.name.split('.')[0]], double=False) for i, o in enumerate(small)]
+        with bpy.context.temp_override(active_object=big, object=big, selected_objects=[big] + more, selected_editable_objects=[big] + more):
+            bpy.ops.object.join()
+        return big
     from core.util import mesh
     solid = [m for o in objs for m in o.modifiers if thin and m.type == 'SOLIDIFY']      # 衣服只取一层：两层挨太近，减面以后里层会戳出来
     for m in solid:

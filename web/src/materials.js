@@ -11,6 +11,15 @@ const fogged = s => {
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 haze;').replace('#include <opaque_fragment>', '#include <opaque_fragment>' + HAZE)
 }
 
+// 眼睛是分着适应的：站在院子里往黑屋里看，屋里也看得见一点；站在屋里往外看，外头不会白成一片
+const adapted = (s, gain) => {
+  s.uniforms.gain = gain
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float gain;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb *= gain;')
+}
+
+// 炭火多亮：跟着曝光走，怎么适应看着都是红的
+export const fire = { value: 1 }
+
 // 三维的平滑随机数，跟着东西的真实位置走
 const GRAIN = `
 vec2 jig = vec2(0.), jigN = vec2(0.);
@@ -22,7 +31,7 @@ float grain(vec3 p) {
 }`
 
 // 光照图存的是 sqrt(光/最大值)，8 位也不断层
-export function lit(m, light, range, kind = '', pow = 2) {
+export function lit(m, light, range, kind = '', pow = 2, gain = { value: 1 }, even = 0) {
   m.lightMap = light
   m.lightMapIntensity = 1
   m.envMapIntensity = 1
@@ -43,11 +52,14 @@ export function lit(m, light, range, kind = '', pow = 2) {
           float loose = soft * smoothstep(.0016, .003, px / step1);     // 只打散粗的：土、墙；布的花纹不动，光打散起伏
           vec2 go = vec2(0.);
           if (big + soft > .01) {
-            go = vec2(grain(at * 260.), grain(at.zxy * 260. + 7.3)) - .5;
+            // 颗粒在屏幕上总是两三个像素大：粗了，错开的地方会连成一条条虫子似的弯道
+            float oct = max(0., log2(1. / (2.4 * px * 700.))), o0 = 700. * exp2(floor(oct));
+            vec3 a0 = at * o0, a1 = at * o0 * 2. + 11.7;
+            go = mix(vec2(grain(a0), grain(a0.zxy + 7.3)), vec2(grain(a1), grain(a1.zxy + 7.3)), fract(oct)) - .5;
             n = (grain(at * 170.) - .5) * (1. - smoothstep(.002, .006, px)) + (grain(at * 430. + 3.1) - .5) * (1. - smoothstep(.0008, .0024, px)) * .8;
           }
-          jig = go * loose * 8. / size;
-          jigN = go * soft * 8. / size;
+          jig = go * loose * 6. / size;
+          jigN = go * soft * 6. / size;
           diffuseColor *= texture2D(map, vMapUv + jig);
           diffuseColor.rgb *= 1. + n * big * .34;
         }
@@ -91,6 +103,7 @@ export function lit(m, light, range, kind = '', pow = 2) {
           vec3 lt = texture2D(lightMap, vLightMapUv).rgb;
           ${pow === 4 ? 'lt *= lt;' : ''}
           vec3 lightMapIrradiance = lt * lt * lightRange * PI * texelRoughness.r;          // 天光和反弹光；砖缝里再暗一点
+          ${even ? `lightMapIrradiance *= pow(${even.toExponential(4)} / (dot(lt * lt * lightRange, vec3(.333)) + ${(even * .02).toExponential(4)}), .3);      // 又黑又亮的屋子，眼睛会把两头往中间拉` : ''}
           irradiance += lightMapIrradiance;
         #endif
         #if defined(USE_ENVMAP) && defined(STANDARD)
@@ -99,20 +112,21 @@ export function lit(m, light, range, kind = '', pow = 2) {
           radiance += env * seen;
         #endif`)
     if (kind === 'far') fogged(s)
-    if (kind === 'glow') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
-        outgoingLight = totalDiffuse + totalSpecular + diffuseColor.rgb * diffuseColor.rgb * .5;            // 炭火自己发亮
+    adapted(s, gain)
+    if (kind === 'glow') s.uniforms.fire = fire, s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float fire;').replace('#include <opaque_fragment>', `
+        outgoingLight = totalDiffuse + totalSpecular + pow(diffuseColor.rgb, vec3(1.5)) * vec3(1.5, .42, .07) * fire / gain;            // 炭火自己发亮
         #include <opaque_fragment>`)
   }
-  m.customProgramCacheKey = () => 'lit' + kind + pow
+  m.customProgramCacheKey = () => 'lit' + kind + pow + even
   return m
 }
 
 // 叶片卡：一张带透明边的小片，边上按清楚程度羽化，远了不闪
-export function card(m, through, sway, dry, tint, hair, far) {
-  return leaf(m, through, sway, dry, tint, hair, far, true)
+export function card(m, through, sway, dry, tint, hair, far, gain) {
+  return leaf(m, through, sway, dry, tint, hair, far, gain, true)
 }
 
-export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut = false) {
+export function leaf(m, through, sway, dry, tint, hair = false, far = false, gain = { value: 1 }, cut = false) {
   m.side = THREE.DoubleSide
   if (!cut) m.normalMap = null
   if (cut) { m.alphaTest = 0; m.alphaToCoverage = true }
@@ -182,6 +196,7 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut
         irradiance *= ${hair ? '.62 + .38 * vSky' : '.12 + vSky * (.35 + .75 * vSky)'};                      // 看不见天的地方暗
         radiance *= vSky;`)
     if (far) fogged(s)
+    adapted(s, gain)
   }
   m.customProgramCacheKey = () => ['leaf', sway, dry, hair, far, cut].join()
   return m

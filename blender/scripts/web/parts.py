@@ -112,7 +112,7 @@ def door(P, tag, col, frames, leafs=('左门轴', '右门轴')):
         kids = [c for c in o.children if c.type == 'MESH']
         if not kids or abs(o.matrix_world.translation.x - frames) > 1.2:
             continue
-        P.prop(f'{tag}{base(o)[0]}扇', [c for c in kids if not base(c).startswith('倒福')], 2000, 900)
+        P.prop(f'{tag}{base(o)[0]}扇', [c for c in kids if not base(c).startswith('倒福')], 2000, 900, fine={'门环': 260})
         for c in kids:
             if base(c).startswith('倒福'):
                 P.sheet(f'{tag}福{base(o)[0]}', c, 5, .30, .30)
@@ -189,7 +189,7 @@ def walls(P):
     P.prop('门轴铁', pick(g, '门轴铁'), 60, 200)
     P.solid = True
     for i, f in enumerate(o for o in g if base(o) == '门扇'):
-        P.prop(f'大门扇{i}', [o for o in f.children if o.type == 'MESH'], 2600, 1024)
+        P.prop(f'大门扇{i}', [o for o in f.children if o.type == 'MESH'], 2600, 1024, fine={'门环': 260})
 
 
 def south(P):
@@ -408,7 +408,7 @@ def kitchen(P):
     greens.gauze(P, '塑料布', pick(q, '塑料布'), E, UP, texel=.002, step=.05)
     P.prop('厨房门框', pick(q, '门框', '门框上', '门槛'), 420, 640)
     ax = next(o for o in q if base(o) == '左门轴')
-    P.prop('厨房门扇', [o for o in ax.children if o.type == 'MESH'], 1500, 768)                  # 人一走近自己推开，不挡人
+    P.prop('厨房门扇', [o for o in ax.children if o.type == 'MESH'], 1500, 1408, fine={'门环': 260})                  # 人一走近自己推开，不挡人
     P.prop('门口水泥台阶', pick(q, '门口水泥台阶'), 260, 400)
     P.prop('筛子', pick(q, '圆筛子', '筛子绳'), 4200, 900)
     P.prop('辣椒', pick(q, '辣椒', '辣椒把', '辣椒绳'), 3000, 640, out=.005, dist=.02)

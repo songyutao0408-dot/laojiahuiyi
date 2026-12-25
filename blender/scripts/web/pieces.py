@@ -143,10 +143,10 @@ class Pieces:
         print(f'  拍 {name} {m["color"].shape[1]}×{m["color"].shape[0]} {time.time() - t:.0f}s', flush=True)
 
     @cached
-    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.02, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False, after=None, feather=False):
+    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.02, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False, after=None, feather=False, fine=()):
         t = time.time()
         objs = list(objs)
-        lo = low() if low else lowpoly.reduce(name + '_低', objs, tris, remesh, thin=thin)
+        lo = low() if low else lowpoly.reduce(name + '_低', objs, tris, remesh, thin=thin, fine=fine)
         if not size:                                                                   # 按表面积定贴图多大
             size = min(max((sum(q.area for q in lo.data.polygons) / .6) ** .5 / texel, 40), most)
         size = max(int(size * self.k / 8), 4) * 8
