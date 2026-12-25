@@ -67,7 +67,8 @@ def people():
     F['boy8'] = place('boy8', col, b[0], -b[1], a)
     build.person('boy8', F['boy8'], col)
     from rooms.kitchen import stool
-    stool(col, F['mother'], 0, .03, 4)
+    x, y = build.STOOL['mother'][:2]
+    stool(col, F['mother'], x, y, 4)
     washing(col, F['mother'])
     human.data.cache_clear()
 
@@ -134,7 +135,7 @@ def washing(col, f):
     from core.shapes import lathe
     from characters.wear import stripes
     from materials.people import fabric
-    y0, R, h = -.70, .310, .205
+    y0, R, h = -.78, .310, .205
     prof = [(0, .004), (.20, .004), (.232, .010), (.262, .050), (R - .012, h - .012), (R, h), (R + .010, h + .003), (R + .014, h - .003), (R + .009, h - .008), (R - .004, h - .012), (.268, .046), (.238, .003), (.20, -.002), (0, -.002)]
     P, F, U, *_ = lathe(prof, 160, 150, .0012, 3)
     al = aluminium()
@@ -225,7 +226,7 @@ def washing(col, f):
     from core.shapes import rbox
     sm = lib.M('肥皂')
     sm.done(sm.bsdf(lin(206, 176, 104), .38, sm.bump(sm.noise(sm.obj(), 60, 4), .001), **{'Subsurface_Weight': .3}))
-    rbox('肥皂', (.075, .045, .026), sm.m, col, f, (-.40, -.44, .016), (0, 0, .5), res=.004, r=.009, seed=2)
+    rbox('肥皂', (.075, .045, .026), sm.m, col, f, (-.47, -.68, .016), (0, 0, .5), res=.004, r=.009, seed=2)
 
 
 def animals():

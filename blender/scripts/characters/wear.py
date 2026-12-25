@@ -4,7 +4,7 @@ import numpy as np
 from characters import dress
 from characters.build import garment
 from characters.garments import loops
-from characters.hair import BOB, TAIL, Head
+from characters.hair import TAIL, Head
 from characters.human import data, group, unit
 from materials import people as M
 from materials.lib import lin
@@ -191,14 +191,14 @@ def mother(h, body, d, col, f):
     zn, zl = h.j('neck01')[2], h.j('upperleg01.L')[2] - .05
     dress.strip('门襟', fit, 0, zl, zn - .016, .028, .002, shirt, col, f)
     dress.buttons(fit, 0, np.linspace(zl + .05, zn - .04, 6), white, white, col, f, r=.0052)
-    dress.collar('衬衫领', h, d, '衬衫', shirt, col, f, stand=.022, fall=.040, tip=.024, gap=.014)
+    co = dress.collar('衬衫领', h, d, '衬衫', shirt, col, f, stand=.022, fall=.040, tip=.024, gap=.014).data
     sock(h, col, f, M.fabric('肉色袜子', lin(176, 150, 128), knit=True))
     for s in 'LR':
         dress.shoe(h, s, 'cloth', (M.fabric('黑布鞋面', lin(20, 20, 23), sheen=.4, worn=.4), M.plain('白布鞋底', lin(176, 166, 146), .9, dust=.55), M.plain('黑滚边', lin(15, 15, 17), .8)), col, f)
     hd = Head(h)
-    hm = M.hair('黑头发_母亲', DARK, .30, grey=.02)
-    hd.bob(30000, hm, col, f, seed=2)
-    hd.brows(hm, col, f, n=380, thick=.72, length=.007)
+    hm = M.hair('黑头发_母亲', DARK, .28)
+    hd.low_tail(34000, hm, M.plain('深红头绳', lin(120, 24, 30), .8), col, f, seed=2, cloth=(np.r_[d['衬衫_P'].astype(float), np.array([v.co for v in co.vertices])], np.r_[d['衬衫_F'], np.array([p.vertices for p in co.polygons]) + len(d['衬衫_P'])]))
+    hd.brows(hm, col, f, n=360, thick=.62, length=.0068, arch=.42)
     hd.lashes(hm, col, f, 70, 1)
 
 
@@ -228,7 +228,7 @@ def girl(h, body, d, col, f):
 KID = [(0, .62), (30, .60), (55, .44), (72, .22), (84, -.02), (100, -.05), (125, -.38), (180, -.58)]
 
 
-LINE.update(mother=BOB, girl=TAIL, boy6=KID, boy8=KID)
+LINE.update(mother=TAIL, girl=TAIL, boy6=KID, boy8=KID)
 
 
 def boy6(h, body, d, col, f):

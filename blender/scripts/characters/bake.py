@@ -25,7 +25,7 @@ def wardrobe(name, h):
     if name == 'father':
         return {'裤子': (G.trousers(h, .985, .030, .14, taper=.55), thick), '衬衫': (G.top(h, .975, .03, .026, sleeve_ease=.026), cot)}
     if name == 'mother':
-        return {'裤子': (G.trousers(h, .93, .026, .16), dict(thick, goal=.16)), '衬衫': (G.top(h, .56, .07, .028, sleeve_ease=.022), dict(cot, goal=.03))}
+        return {'裤子': (G.trousers(h, .95, .010, .16), dict(thick, goal=.42)), '衬衫': (G.top(h, .52, .07, .018, sleeve_ease=.008), dict(cot, goal=.34))}
     if name == 'girl':
         t = G.top(h, .24, -.135, .014, sleeve_ease=.034)
         return {'裙身': (t, dict(cot, goal=.04))}
@@ -173,11 +173,12 @@ def lap(h, d):
     return {'裙摆_P': P.reshape(-1, 3), '裙摆_R': c.V.astype('float32'), '裙摆_F': c.F.astype('int32'), '裙摆_UV': c.uv.astype('float32'), '裙摆_part': c.part.astype('int8')}
 
 
-if sys.argv[1:] == ['裙摆']:                                                    # 只重算裙摆
-    d = dict(np.load(OUT / 'girl.npz'))
-    d.update(lap(cast.person('girl'), d))
-    d['names'] = np.array(['裙身', '裙摆'])
-    np.savez_compressed(OUT / 'girl.npz', **d)
-    sys.exit()
-for n in sys.argv[1:]:
-    bake(n)
+if __name__ == '__main__':
+    if sys.argv[1:] == ['裙摆']:                                                # 只重算裙摆
+        d = dict(np.load(OUT / 'girl.npz'))
+        d.update(lap(cast.person('girl'), d))
+        d['names'] = np.array(['裙身', '裙摆'])
+        np.savez_compressed(OUT / 'girl.npz', **d)
+        sys.exit()
+    for n in sys.argv[1:]:
+        bake(n)

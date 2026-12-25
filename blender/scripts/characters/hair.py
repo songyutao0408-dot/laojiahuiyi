@@ -256,6 +256,118 @@ class Head:
             C = K + nn * .004 + e2 * .009 * s + np.stack([sg * .018 * s * np.sin(v * 2.2), v * 0, v * 0], -1) + e2 * (np.sin(v * np.pi) * .010 * s)[:, None] - np.array([0, 0, 1]) * (v ** 2 * .018 * s)[:, None]
             curves('红头绳结', self.posed(C[None]), [.0015 * s], [.0013 * s], tie, col, f)
 
+    def low_tail(self, n, mat, tie, col, f, seed=0, length=.27, part=.022, cloth=None):
+        """低马尾：头发松松地拢到脖子后头扎住，偏分的薄刘海往两边撇，鬓角散下几缕。
+        part：头缝偏左多少；cloth：(点, 面) 衬衫，马尾搭在后背上不穿进去"""
+        rng = np.random.default_rng(seed)
+        s = self.U / .115
+        P, N = self.roots(n, TAIL, rng)
+        a, u = np.abs(self.az(P)), self.u(P)
+        x0 = part * s
+        fr = (a < 52) & (u < .92) & (rng.random(len(P)) < .30 * (1 - ease(a, 38, 52)))
+        side = np.where(P[:, 0] > x0 + rng.normal(size=len(P)) * .030 * s * ease(P[:, 1] - self.c[1], -.02, .03), 1.0, -1.0)      # 头顶往后就不分缝了
+        # 刘海：先往前拱起一点，再顺着额头往两边撇，越靠鬓角越长
+        def sweep(Q, t):
+            out = side[fr] * (1.05 - .75 * t) * (1 - .8 * ease(np.abs(Q[:, 0]) / s, .052, .068))      # 到了鬓角就顺着脸往下垂
+            return np.stack([out, np.where(np.abs(Q[:, 0]) > .045 * s, .30, -.30 + .30 * t), np.full(len(Q), -.75 - .75 * t)], -1)
+        L = (.070 + .050 * rng.random(fr.sum())) * s
+        X1 = self.grow(P[fr], N[fr], L, 14, sweep, (.0030 + rng.random(fr.sum()) * .006) * s, .55, .30, None, rng)
+        # 鬓角散下的几缕，搭在耳朵前头
+        T = []
+        for sg in (1, -1):
+            for az, w, ln in ((64, 46, .120), (74, 34, .150)):
+                b = np.radians(az)
+                c = self.c + np.array([sg * np.sin(b), -np.cos(b), 0]) * .2
+                q = np.array(self.bvh.find_nearest((c[0], c[1], self.eye[2] + (.50 if az < 70 else .27) * self.U))[0])
+                R0 = q + rng.normal(size=(w, 3)) * .0050 * s
+                near = [self.bvh.find_nearest(p) for p in R0]
+                R0, RN = np.array([i[0] for i in near]), np.array([i[1] for i in near])
+                fl = lambda Q, t, sg=sg: np.tile(self.g + np.array([sg * (.30 - .75 * t), -.12 + .10 * t, 0]), (len(Q), 1))
+                T.append(self.grow(R0, RN, ln * s * (.75 + .3 * rng.random(w)), 14, fl, (.003 + rng.random(w) * .005) * s, .7, .5, None, rng))
+        X1 = np.concatenate([X1, *T])
+        # 其余的都往脖子后头拢；头顶蓬一点，不是贴头皮
+        q, nn, _, _ = self.bvh.find_nearest((0, self.c[1] + .30, self.eye[2] - .30 * self.U))
+        q, nn = np.array(q), np.array(nn)
+        K = q + nn * .013 * s
+        B, BN, sd = P[~fr], N[~fr], side[~fr]
+        k = 14
+        X2 = np.zeros((len(B), k, 3))
+        puff = 1 + 1.3 * ease(self.u(B), .35, .95) * (.45 + .55 * ease(np.abs(B[:, 0] - x0 * ease(self.c[1] - B[:, 1], -.02, .05)) / s, .0, .035))
+        off = (.002 + rng.random(len(B)) * .0055) * s * puff
+        jt = rng.normal(size=(len(B), 3)) * .0032 * s
+        p = B.copy()
+        X2[:, 0] = B - BN * .001
+        fw = 1 - ease(np.abs(self.az(B)), 60, 120) * ease(self.c[1] + .02 - B[:, 1], .03, -.03)      # 头缝只分到头顶，后头是整片往下拢
+        d = np.stack([sd * .34 * fw, np.full(len(B), .55), np.full(len(B), .10)], -1) + BN * .5
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        for j in range(1, k):                                                 # 先从头缝往两边、往后走，再收到扎的地方
+            t = j / (k - 1)
+            go = K + jt - p
+            r = np.linalg.norm(go, axis=1, keepdims=True)
+            w = np.clip(t * 1.5, 0, 1) ** .7
+            v = d * (1 - w) + go / np.maximum(r, 1e-6) * w
+            p = p + v / np.linalg.norm(v, axis=1, keepdims=True) * r / (k - j) * (1.06 if j < k - 2 else 1)
+            if j == k - 1:
+                p = K + jt
+            else:
+                p = self.push(p.copy(), off * min(1, t * 3.5) * (1 - .55 * ease(np.array(t), .75, 1)))
+            X2[:, j] = p
+        for _ in range(3):                                                    # 顺一顺，别有折
+            X2[:, 1:-1] = .5 * X2[:, 1:-1] + .25 * (X2[:, :-2] + X2[:, 2:])
+        X2 += (rng.normal(size=(len(B), 1, 3)) * .0011 + rng.normal(size=(len(B), k, 3)) * .00022) * np.sin(np.linspace(0, np.pi, k))[None, :, None]
+        for nm, X in (('刘海', X1), ('拢发', X2)):
+            curves(nm, self.posed(X), np.full(len(X), .00010), np.full(len(X), .00005), mat, col, f)
+        # 马尾：按摆好的姿势算，顺着后背搭下来
+        Kp, np_ = self.posed(K[None])[0], self.R @ nn
+        m, k = int(n * .5), 22
+        e1 = np.cross(np_, [1.0, 0, 0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(np_, e1)
+        an, rad = rng.random(m) * 2 * np.pi, np.sqrt(rng.random(m))
+        ob = np.cos(an)[:, None] * e1 + np.sin(an)[:, None] * e2
+        x = Kp + ob * rad[:, None] * .0062 * s
+        d = np_ * .55 + self.R @ np.array([0, 0, -.6]) + ob * .10
+        bv = BVHTree.FromPolygons(cloth[0].tolist(), cloth[1].tolist()) if cloth else None
+        core = cloth[0].mean(0) if cloth else None
+        Lm = length * s * (.70 + .30 * rng.random(m) ** .6)
+        X3 = np.zeros((m, k, 3))
+        hd = self.R.T
+        for j in range(k):
+            X3[:, j] = x
+            t = j / (k - 1)
+            wide = ob * rad[:, None] * (.30 - .95 * t) + np.array([.14, 0, 0]) * t
+            d = d * .74 + (np.array([0, 0, -1.0]) + wide) * .26
+            d /= np.linalg.norm(d, axis=1, keepdims=True)
+            q2 = x + d * (Lm / (k - 1))[:, None]
+            h = (q2 - self.O) @ self.R + self.H                              # 不扎进脖子
+            if j < 14:
+                h = self.push(h.copy(), np.full(m, .004 * s))
+                q2 = (h - self.H) @ self.R.T + self.O
+            if bv:
+                lift = (.004 + .016 * (.5 + .5 * np.sin(an) * rad)) * s
+                for i in range(m):
+                    c, nb, _, g = bv.find_nearest(q2[i])
+                    if g is None or g > .06:
+                        continue
+                    nb = np.array(nb) * (1 if (np.array(c) - core) @ np.array(nb) > 0 else -1)
+                    v = (q2[i] - np.array(c)) @ nb
+                    if v < lift[i]:
+                        q2[i] += nb * (lift[i] - v)
+            d = (q2 - x) / np.maximum(np.linalg.norm(q2 - x, axis=1, keepdims=True), 1e-7)
+            x = q2
+        x = X3[:, :, :].mean(0)
+        X3 += (x - X3) * (np.linspace(0, 1, k) ** 2.2)[None, :, None] * .25            # 发梢收窄
+        g = rng.integers(0, 70, m)                                            # 一绺一绺收尖
+        for i in range(70):
+            i = g == i
+            if i.any():
+                X3[i] += (X3[i].mean(0) - X3[i]) * (np.linspace(0, 1, k) ** 1.6)[None, :, None] * .75
+        X3 += rng.normal(size=(m, 1, 3)) * .003 * np.linspace(0, 1, k)[None, :, None]
+        curves('马尾', X3, np.full(m, .00010), np.full(m, .00005), mat, col, f)
+        T = np.linspace(0, 2 * np.pi * 4, 140)                                # 黑皮筋
+        C = Kp + np_ * ((T / T[-1] - .5) * .009 * s)[:, None] + (np.cos(T)[:, None] * e1 + np.sin(T)[:, None] * e2) * .0088 * s
+        curves('头绳', C[None], [.0017 * s], [.0017 * s], tie, col, f)
+
     def brows(self, mat, col, f, n=420, thick=1.0, dens=1.0, length=.0085, lift=.0, arch=.3):
         """眉毛：从里往外、往上长"""
         rng = np.random.default_rng(3)

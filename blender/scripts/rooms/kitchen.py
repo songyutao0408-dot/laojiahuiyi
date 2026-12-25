@@ -465,7 +465,7 @@ def things(col, f, fr):
     x, y = at(b['x'], b['z'])
     T.corn_basket(col, f, x, y, .20, .27)
     s = K['stool']
-    stool(col, f, *at(s['x'], s['z']), 82)
+    stool(col, f, *at(s['x'], s['z']), 90)
     n, e = sh.sub('北墙挂的', col, fr['n'][0], (0, -.05, 0)), fr['e'][0]
     T.sieve(col, n, 1.62, 1.42, .25)
     ladle(col, n, 1.18, 1.62)

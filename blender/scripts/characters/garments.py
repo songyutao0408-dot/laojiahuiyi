@@ -188,6 +188,15 @@ def base(h, levels=2, smooth=6):
     tl, al, _ = limb(h, V, 'leg')
     LA = np.linalg.norm(h.j('lowerarm01.L') - h.j('upperarm01.L')) + np.linalg.norm(h.j('wrist.L') - h.j('lowerarm01.L'))
     uv = np.stack([np.arctan2(V[:, 0], -(V[:, 1] - .0)) * .165 * h.height / 1.7, V[:, 2]], -1)
+    # 肩膀上头是平的：竖着的线顺着肩膀翻到后背去，横着的按左右量，格子才不打转
+    r, z0 = .085 * h.height / 1.7, h.j('upperarm01.L')[2] - .035
+    th = np.arctan2(np.maximum(V[:, 2] - z0, 0), -(V[:, 1] - h.j('neck01')[1]))
+    back = V[:, 1] > h.j('neck01')[1]
+    turn_ = np.round((np.pi * r + 2 * z0) / .0085) * .0085
+    w = ease(V[:, 2], z0 - .06, z0 + .02)
+    up = V[:, 2] > z0
+    uv[:, 0] = np.where(back, uv[:, 0], uv[:, 0] * (1 - w) + V[:, 0] * w)
+    uv[:, 1] = np.where(up, z0 + r * th, np.where(back, turn_ - V[:, 2], V[:, 2])) if len(V) else uv[:, 1]
     uv = np.where((part == 1)[:, None], np.stack([aa * .055 * h.height / 1.7, 3 - ta * LA], -1), uv)
     uv = np.where((part == 2)[:, None], np.stack([al * .085 * h.height / 1.7 + 2 * np.sign(V[:, 0]), V[:, 2]], -1), uv)
     c = Cloth(V, F, Wi, Ww, uv, part)
