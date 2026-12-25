@@ -8,7 +8,7 @@ def srgb(a):
     return np.where(a <= .0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - .055)
 
 
-def fill(a, mask, n=6):
+def fill(a, mask, n=10):
     """没拍到的地方用旁边的颜色填上，免得边上露黑"""
     a, m = a.copy(), mask.copy()
     for _ in range(n):
@@ -24,6 +24,15 @@ def fill(a, mask, n=6):
         m |= k
     if not m.all():
         a[~m] = a[mask].mean(0) if mask.any() else .5
+    return a
+
+
+def blur(a, r):
+    """方框平均，半径 r"""
+    for ax in (0, 1):
+        c = np.cumsum(np.concatenate([np.zeros_like(a.take([0], ax)), np.pad(a, [(r, r) if i == ax else (0, 0) for i in range(2)], 'edge')], ax), ax)
+        n = a.shape[ax]
+        a = (c.take(range(2 * r + 1, n + 2 * r + 1), ax) - c.take(range(0, n), ax)) / (2 * r + 1)
     return a
 
 
@@ -86,7 +95,7 @@ class Atlas:
             m = {k: a.astype('float32') for k, a in m.items() if k != 'soft'}
             pg, x, y, w, h = spots[key]
             p = pads[key]
-            mask = m['color'][..., 3] > (.03 if soft is not None else .5)
+            mask = (m['color'][..., 3] > (.03 if soft is not None else .5)) & (m['orm'][..., :3].max(-1) > 0)      # 没拍到的地方有时存成不透明的黑，粗糙度是 0 的就是
             for k in ('color', 'orm', 'normal'):
                 a = fill(m[k][..., :3], mask) if not mask.all() else m[k][..., :3]
                 a = np.concatenate([srgb(a), np.clip(m[k][..., 3:], 0, 1)], -1) if k == 'color' else np.concatenate([np.clip(a, 0, 1), np.clip(m[k][..., 3:], 0, 1)], -1) if k == 'normal' else np.clip(a, 0, 1)

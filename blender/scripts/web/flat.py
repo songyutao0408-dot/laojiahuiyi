@@ -133,6 +133,14 @@ class Swap:
             self.t.links.new(s.outputs[0], d.inputs[0])
             d.inputs[1].default_value = ax
             return self.math('MULTIPLY_ADD', d.outputs['Value'], .25, .5)
+        if k == 'back':                                                                # 朝里的面：遮挡往反方向量
+            ao = self.node('ShaderNodeAmbientOcclusion', samples=8)
+            ao.inputs['Distance'].default_value = self.ref or .06
+            s = self.node('ShaderNodeVectorMath', operation='SCALE')
+            self.t.links.new(self.node('ShaderNodeNewGeometry').outputs['Normal'], s.inputs[0])
+            s.inputs['Scale'].default_value = -1
+            self.t.links.new(s.outputs[0], ao.inputs['Normal'])
+            return ao.outputs['AO']
         if k == 'orm':
             ao = self.node('ShaderNodeAmbientOcclusion', samples=8)
             ao.inputs['Distance'].default_value = self.ref or .06

@@ -289,8 +289,9 @@ def jujube(P):
     greens.cards(P, '枣叶', pick(q, '枣叶'), [pick(q, '枣吊')], view='面', nu=1, nv=3, size=224, sway=1)
     P.leaves('枣', pick(q, '枣'), 44, 96, through=0, sway=.8)
     s = C('秋千')
-    P.prop('绳圈', pick(s, '绳圈'), 900, 384)
-    P.prop('秋千', [o for o in s if o.type == 'MESH' and base(o) != '绳圈'], 1800, 640)
+    P.prop('绳圈', pick(s, '绳圈'), 1600, 384, remesh=.0028, out=.006, dist=.02)
+    P.prop('秋千绳', [o for o in s if o.type == 'MESH' and base(o) in ('秋千绳', '兜绳', '绳结')], 7000, 800, remesh=.0028, out=.006, dist=.02)      # 三股拧的先融成一根，不然减面会断成一截截
+    P.prop('秋千板', pick(s, '秋千板'), 700, 512)
 
 
 def well(P):
@@ -574,9 +575,12 @@ def family(P):
         body = [o for o in M if base(o) in ('身体', '眼珠')]
         cloth = [o for o in M if o not in stool + wash + water + rest + body]
         P.solid = True
-        P.prop(f'{n}衣', cloth, 6000 if n in ('father', 'mother', 'girl') else 4200, 1400 if n in ('father', 'mother') else 1024, out=.006, dist=.02, thin=True)
+        P.prop(f'{n}衣', cloth, 6000 if n in ('father', 'mother', 'girl') else 4200, 1400 if n in ('father', 'mother') else 1024, out=.006, dist=.02, ao=.02, thin=True)
         P.solid = False
-        P.prop(f'{n}身', body, 5200, 1024, out=.004, dist=.015)
+        cu = [o for o in L if o.type == 'CURVES']
+        col = HAIR[re.sub(r'\d', '', n)]
+        brow = [o for o in cu if base(o) == '眉毛']
+        P.prop(f'{n}身', body, 5200, 1400 if n in ('father', 'mother') else 1024, out=.004, dist=.015, after=greens.tuck(cloth, greens.ink(greens.strands(brow)[0], col)) if not P.has(f'{n}身') else None)
         if stool:
             P.prop(f'{n}凳', stool, 260, 384)
         if wash:
@@ -588,17 +592,20 @@ def family(P):
         for i, o in enumerate(rest):
             P.prop(f'{n}_{base(o)}{i}', [o], 900, 512, out=.008, dist=.03)
         c = np.mean([np.array(o.matrix_world @ v.co) for o in pick(M, '眼珠') for v in o.data.vertices], 0)
-        cu = [o for o in L if o.type == 'CURVES']
         head = [o for o in cu if base(o) in ('头发', '刘海', '拢发', '马尾')]
         up = np.array(r.matrix_world.to_3x3() @ __import__('mathutils').Vector((0, 1, 0)))        # 后脑勺方向
-        col = HAIR[re.sub(r'\d', '', n)]
         ctr = c + up * .075 + [0, 0, .01]
         short = n not in ('mother', 'girl')
-        greens.hair(P, f'{n}发', head, col, 5200 if short else 4200, .006 if short else .010, 3 if short else 7, center=ctr, dens=22 if short else 34, tip=.5 if short else .22)
-        for k, kk, w in (('眉毛', 260, .0012), ('睫毛', 90, .0007), ('红头绳', 9, .004), ('红头绳结', 9, .004), ('头绳', 9, .004)):
+        thick = [o for o in head if base(o) != '刘海'] if not short else head
+        greens.cap(P, f'{n}发壳', thick, col, [o for o in body if base(o) == '身体'], ctr, 2600 if short else 3600, 1024 if n in ('father', 'mother', 'girl') else 768)
+        greens.hair(P, f'{n}发', thick, col, 900 if short else 600, .0035 if short else .004, 3 if short else 7, center=ctr, dens=7 if short else 9, tip=.6, gap=.45)
+        if not short:
+            front = greens.strands([o for o in head if base(o) == '刘海'])
+            greens.hair(P, f'{n}刘海', None, col, min(sum(map(len, front)) // 9, 900), .0035, 7, center=ctr, dens=3, tip=.7, seed=4, L=front, gap=.25)
+        for k, kk, w in (('睫毛', 90, .0007), ('红头绳', 9, .004), ('红头绳结', 9, .004), ('头绳', 9, .004)):
             h = [o for o in cu if base(o) == k]
             if h:
-                greens.hair(P, f'{n}{k}', h, (.35, .02, .02) if '绳' in k else col, kk, w, 2 if k in ('眉毛', '睫毛') else 7, center=ctr, dens=5)
+                greens.hair(P, f'{n}{k}', h, (.35, .02, .02) if '绳' in k else col, kk, w, 2 if k == '睫毛' else 7, center=ctr, dens=5)
     P.region = 'yard'
 
 
@@ -606,10 +613,16 @@ def animals(P):
     q = C('大黄')
     m = [o for o in q if o.type == 'MESH']
     P.solid = True
-    P.prop('大黄', m, 7000, 1200, out=.006, dist=.02)
-    P.solid = False
     skin = [o for o in m if base(o) == '大黄身子']
-    greens.fur(P, '大黄毛', [o for o in q if o.type == 'CURVES' and base(o) == '大黄的毛'], skin, 26000, .0055, 2)
+    wool = [o for o in q if o.type == 'CURVES' and base(o) == '大黄的毛']
+    if not P.has('大黄'):                                                              # 身子按毛的厚度鼓起来，真毛一根根烘在上头，外面再插稀疏的毛边
+        X, c = greens.coat(wool)
+        O = np.array(greens.out(skin, X[:, 0]))[:, None]
+        P.prop('大黄', m + [greens.ribbons('毛', X, O, .0011, c, vary=.12, tip=.35)], 7000, 1400, out=.016, dist=.04, low=lambda: greens.puff(lowpoly.reduce('大黄_低', m, 7000), X, skin))
+    else:
+        P.prop('大黄', m)
+    P.solid = False
+    greens.fur(P, '大黄毛', wool, skin, 13000, .0045, 2)
     greens.hair(P, '狗胡子', [o for o in q if base(o) == '狗胡子'], (.35, .3, .24), 40, .0006, 4, body=skin, dens=3)
     q = C('猪')
     for i, r in enumerate(o for o in q if o.type == 'EMPTY' and o.parent is None):

@@ -409,7 +409,9 @@ class Yard(Pieces):
         for r in self.objs:
             a = np.load(self.tmp / f'{light}_{r}_light.npy')
             on = a[..., 3] > .5
-            a = self.denoise(atlas.fill(a[..., :3], on, 10))
+            dark = on & (a[..., :3].max(-1) <= 1e-7)                                   # 压在别的东西底下、完全照不到的点：从旁边看得见的地方补，墙角才没有黑边
+            hid = dark & (atlas.blur(dark.astype('float32'), 2) > .55 * np.maximum(atlas.blur(on.astype('float32'), 2), .04))
+            a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
             rng = float(np.percentile(a.max(-1)[on], 99.7 if r in ('yard', 'far') else 99.95))
             pw = 2 if r in ('yard', 'far') else 4                                      # 屋里亮的地方极亮、暗的地方极暗，多开一次方
             Image.fromarray((np.clip(a / rng, 0, 1) ** (1 / pw) * 255 + .5).astype('uint8')).save(folder / f'{light}_{r}.webp', quality=93, method=5)

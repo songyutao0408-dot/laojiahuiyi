@@ -300,7 +300,8 @@ async function start() {
     resize()
     camera.fov = f; camera.updateProjectionMatrix()
     camera.position.set(...c.slice(0, 3)); camera.lookAt(...c.slice(3))
-    out.uniforms.exposure.value = 2 ** (light.exposure + e)
+    const at = whereAt(...c.slice(0, 3))
+    out.uniforms.exposure.value = 2 ** (light.exposure + (at === 'yard' ? e : EV(at)))            // 屋里按人眼适应后的亮度
     dirty = 1
     draw(8)
     renderer.getContext().finish()
@@ -322,7 +323,7 @@ let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
 const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return 0
   const L = light.regions[at === 'inner' ? 'west' : at]
-  return Math.max(0, Math.min(6.2, Math.log2(.2 / L.mean) - .5)) + (at === 'inner' ? .6 : 0)
+  return Math.max(0, Math.min(7, Math.log2(.2 / L.mean) - .5)) + (at === 'inner' ? .6 : 0)
 }
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)

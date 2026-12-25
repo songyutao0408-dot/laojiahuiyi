@@ -258,30 +258,36 @@ def bake(low, high, size, out=.02, dist=.05, kinds=('color', 'orm', 'normal'), s
     r = sc.render.bake
     r.use_selected_to_active, r.cage_extrusion, r.max_ray_distance = True, out, dist
     r.margin, r.margin_type, r.use_clear = margin, 'EXTEND', True
-    res = {}
+    res, turned = {}, np.zeros(1, bool)
     with only(list(high) + [low]):
         bpy.ops.object.select_all(action='DESELECT')
         for h in high:
             h.select_set(True)
         low.select_set(True)
         bpy.context.view_layer.objects.active = low
-        for k in kinds:
+        for k in [*kinds, 'back']:
+            if k == 'back' and ('orm' not in kinds or not turned.any()):
+                break
             im, m = target(low, size)
             if k == 'normal':
                 r.normal_space = 'TANGENT'
                 with flat(high, None, None, True):
                     bpy.ops.object.bake(type='NORMAL')
             else:
-                with flat(high, k, ao if k == 'orm' else None, True):
+                with flat(high, k, ao if k in ('orm', 'back') else None, True):
                     bpy.ops.object.bake(type='EMIT')
             a = np.empty(size * size * 4, 'float32')
             im.pixels.foreach_get(a)
             res[k] = a.reshape(size, size, 4)[::-1].copy()
             if k == 'normal':
+                turned = res[k][..., 2] < .5
                 res[k][..., :3] = face_out(res[k][..., :3])
             low.data.materials.clear()
             bpy.data.materials.remove(m)
             bpy.data.images.remove(im)
+    if 'back' in res:                                                                  # 原模型朝里的面，遮挡量反了会全黑
+        q = res.pop('back')
+        res['orm'][turned, 0] = q[turned, 0]
     me = one.data
     bpy.data.objects.remove(one)
     bpy.data.meshes.remove(me)

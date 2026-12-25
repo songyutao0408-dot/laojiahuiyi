@@ -135,7 +135,7 @@ class Pieces:
         print(f'  拍 {name} {m["color"].shape[1]}×{m["color"].shape[0]} {time.time() - t:.0f}s', flush=True)
 
     @cached
-    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.05, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False):
+    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.02, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False, after=None):
         t = time.time()
         objs = list(objs)
         lo = low() if low else lowpoly.reduce(name + '_低', objs, tris, remesh, thin=thin)
@@ -143,8 +143,11 @@ class Pieces:
             size = min(max((sum(q.area for q in lo.data.polygons) / .6) ** .5 / texel, 40), most)
         size = max(int(size * self.k / 8), 4) * 8
         util = 1 if keep_uv else lowpoly.unwrap(lo, size, 4 if size > 500 else 2)
+        ao = min(ao, .3 * max(lo.dimensions))                                          # 小东西量近一点，不然自己把自己遮黑
         m = lowpoly.bake(lo, objs, size, out, dist, ao=ao, samples=samples, margin=8 if size > 500 else 4)            # 没打着的地方不透明度是 0，拼图时拿旁边的颜色补
         V, F, uv = self.read(lo)
+        if after:
+            after(V, F, uv, m)
         self.add(name, V, F, uv, m, cut=kind)
         far = lowpoly.drift(lo, objs)
         bpy.data.objects.remove(lo)

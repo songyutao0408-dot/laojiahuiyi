@@ -25,7 +25,7 @@ export function lit(m, light, range, kind = '', pow = 2) {
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         #if NUM_DIR_LIGHTS > 0
           { // 斜着照的时候，凹进去的地方晒不着
-            float o = texelRoughness.r;
+            float o = mix(1., texelRoughness.r, .6);                          // 缝里也有散进去的光，别压到全黑
             float dent = saturate(abs(dot(geometryNormal, directionalLights[0].direction)) + 2. * o * o - 1.);
             #ifdef USE_NORMALMAP_TANGENTSPACE
               { // 高低图上朝太阳走几步，看有没有砖沿挡着
