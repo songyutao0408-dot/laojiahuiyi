@@ -18,8 +18,8 @@ class Swap:
         self.src = None
         if own:                                                                        # 并成一块以后，自己的坐标、随机数从属性里读
             for n in list(self.t.nodes):
-                for s, a, k in ((n.outputs.get('Object'), '自己的坐标', 'Vector') if n.type == 'TEX_COORD' else (None,) * 3, (n.outputs.get('Random'), '自己的随机', 'Fac') if n.type == 'OBJECT_INFO' else (None,) * 3):
-                    if s and s.is_linked:
+                for s, a, k in (((n.outputs['Object'], '自己的坐标', 'Vector'), (n.outputs['Normal'], '自己的朝向', 'Vector')) if n.type == 'TEX_COORD' else ((n.outputs['Random'], '自己的随机', 'Fac'),) if n.type == 'OBJECT_INFO' else ()):
+                    if s.is_linked:
                         q = self.node('ShaderNodeAttribute', attribute_name=a)
                         for l in list(s.links):
                             to = l.to_socket
@@ -113,7 +113,15 @@ class Swap:
         k = self.kind
         if k == 'color':
             v = self.inp(n, 'Base Color', 'Color')
-            return (.5, .5, .5) if v is None else v
+            v = (.5, .5, .5) if v is None else v
+            f = self.inp(n, 'Sheen Weight')                                            # 布面那层绒光，网页里没有，折进颜色
+            if isinstance(f, bpy.types.NodeSocket) or (f or 0) > .02:
+                k = self.math('MULTIPLY', f, .09)
+                s = self.node('ShaderNodeMix', data_type='RGBA', blend_type='ADD')
+                for i, q in ((0, 1.0), (6, v), (7, self.mix(k, (0, 0, 0), (1, 1, 1)))):
+                    self.set(s.inputs[i], q)
+                return s.outputs[2]
+            return v
         if k == 'normal':
             s = self.inp(n, 'Normal') if 'Normal' in n.inputs and n.inputs['Normal'].is_linked else None
             nv = s or self.node('ShaderNodeNewGeometry').outputs['Normal']

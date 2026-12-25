@@ -138,7 +138,7 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut
         #endif
         material.diffuseColor = keepColor;`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-        irradiance *= .1 + vSky * vSky * 1.1;                      // 看不见天的地方暗
+        irradiance *= .12 + vSky * (.35 + .75 * vSky);                      // 看不见天的地方暗
         radiance *= vSky;`)
     if (far) fogged(s)
   }

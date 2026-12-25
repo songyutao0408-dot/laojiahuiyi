@@ -267,12 +267,12 @@ def cap(P, name, objs, color, body, center, tris=2600, size=1024, voxel=.0045, f
     b.free()
     lo.data.shade_smooth()
     fine = X[rng.permutation(len(X))[:60000]]
-    hi = ribbons('发丝', fine, (fine - np.asarray(center))[:, 4:5], .0011, color)
+    hi = ribbons('发丝', fine, (fine - np.asarray(center))[:, 4:5], .0011, np.asarray(color[:3]) * .7)
     size = max(int(size * P.k / 8), 4) * 8
     lowpoly.unwrap(lo, size, 4)
     m = lowpoly.bake(lo, [hi], size, .012, .035, kinds=('color', 'normal'), margin=6)
     hit = (m['color'][..., :3].max(-1) > 0) & (m['color'][..., 3] > .5)
-    m['orm'] = np.ones_like(m['color']) * np.array([1, .42, 0, 1], 'float32')
+    m['orm'] = np.ones_like(m['color']) * np.array([1, .5, 0, 1], 'float32')
     thick = atlas.blur(hit.astype('float32'), max(int(4 * P.k), 1)) > .45                                            # 头发密的地方，丝缝里垫上暗色，不透
     for k, v in (('color', np.r_[np.asarray(color[:3]) * .55, 1]), ('orm', [.7, .5, 0, 1]), ('normal', [.5, .5, 1, .5])):
         m[k][~hit] = v
@@ -280,6 +280,12 @@ def cap(P, name, objs, color, body, center, tris=2600, size=1024, voxel=.0045, f
     V, F, uv = P.read(lo)
     P.add(name, V, F, uv, m, cut='镂空')
     print(f'  发壳 {name} {len(X)} 根 → {len(F)} 面 {size}²', flush=True)
+
+
+def soft_ao(V, F, uv, m):
+    """毛一根挨一根，互相挡得发花，抬匀"""
+    m['orm'][..., 0] = np.where(m['orm'][..., :3].max(-1) > 0, .75 + .25 * m['orm'][..., 0], 0)
+    m['normal'][..., :3] = m['normal'][..., :3] * .45 + np.array([.5, .5, 1]) * .55       # 毛尖的起伏太碎，亮点会闪
 
 
 def puff(lo, X, body, k=.6):
@@ -415,10 +421,15 @@ def relief(objs, n, up=.5, miss=0.0):
     n = Vector(n)
 
     def f(P):
-        out = np.full(len(P), miss, float)
+        out = np.full(len(P), np.nan if miss is None else miss, float)
         for i, p in enumerate(P):
             h = t.ray_cast(Vector(p) + n * up, -n, up * 3)[3]
             if h is not None:
                 out[i] = up - h
+        no = np.isnan(out)
+        if no.any() and not no.all():                                                  # 边上、洞里没打着的，跟着最近的走
+            Q = np.asarray(P)
+            for i in np.nonzero(no)[0]:
+                out[i] = out[~no][np.linalg.norm(Q[~no] - Q[i], axis=1).argmin()]
         return out
     return f

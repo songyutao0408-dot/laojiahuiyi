@@ -44,7 +44,7 @@ def joined(objs, name='并', rand=None):
             me.calc_loop_triangles()
             nt = len(me.loop_triangles)
             q = lambda a, k, n, ty: (lambda b: (a.foreach_get(k, b), b)[1])(np.empty(n, ty))
-            d = dict(V=q(me.vertices, 'co', len(me.vertices) * 3, 'float32').reshape(-1, 3), F=q(me.loop_triangles, 'vertices', nt * 3, 'int32').reshape(-1, 3),
+            d = dict(V=q(me.vertices, 'co', len(me.vertices) * 3, 'float32').reshape(-1, 3), N=q(me.vertices, 'normal', len(me.vertices) * 3, 'float32').reshape(-1, 3), F=q(me.loop_triangles, 'vertices', nt * 3, 'int32').reshape(-1, 3),
                      m=q(me.loop_triangles, 'material_index', nt, 'int32'), at={}, uv=None, flat=not (len(me.polygons) and me.polygons[0].use_smooth))
             if me.uv_layers:
                 d['uv'] = q(me.uv_layers[0].data, 'uv', len(me.loops) * 2, 'float32').reshape(-1, 2)[q(me.loop_triangles, 'loops', nt * 3, 'int32')]
@@ -77,6 +77,7 @@ def joined(objs, name='并', rand=None):
     me.polygons.foreach_set('material_index', np.concatenate([p[4] for p in parts]).astype('int32'))
     me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.concatenate([np.zeros((len(p[2]) * 3, 2), 'float32') if p[3] is None else p[3] for p in parts]).ravel())
     me.attributes.new('自己的坐标', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.concatenate([p[0]['V'] for p in parts]).ravel())
+    me.attributes.new('自己的朝向', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.concatenate([p[0]['N'] for p in parts]).ravel())
     me.attributes.new('自己的随机', 'FLOAT', 'POINT').data.foreach_set('value', np.concatenate([np.full(len(p[1]), p[5], 'float32') for p in parts]))
     for a, k in names:
         x = np.concatenate([p[0]['at'].get(a, np.zeros((len(p[1]), k), 'float32')) for p in parts])

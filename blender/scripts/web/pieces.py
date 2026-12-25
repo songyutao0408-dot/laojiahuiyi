@@ -135,7 +135,7 @@ class Pieces:
         print(f'  拍 {name} {m["color"].shape[1]}×{m["color"].shape[0]} {time.time() - t:.0f}s', flush=True)
 
     @cached
-    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.02, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False, after=None):
+    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.02, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False, after=None, feather=False):
         t = time.time()
         objs = list(objs)
         lo = low() if low else lowpoly.reduce(name + '_低', objs, tris, remesh, thin=thin)
@@ -148,7 +148,12 @@ class Pieces:
         V, F, uv = self.read(lo)
         if after:
             after(V, F, uv, m)
-        self.add(name, V, F, uv, m, cut=kind)
+        if feather:                                                                    # 羽毛这么碎的，光照图一格比一片还大；改按太阳和天光直接算
+            m['color'][..., 3], m['normal'][..., 3] = 1, .5
+            self.inst.append(dict(tint=[[1] * 3] * 2, name=name, kind='羽毛', cut='', V=V, F=F, uv=uv, N=normals(V, F), M=np.eye(4, dtype='float32')[None], through=0, sway=0))
+            self.maps.append((name, m))
+        else:
+            self.add(name, V, F, uv, m, cut=kind)
         far = lowpoly.drift(lo, objs)
         bpy.data.objects.remove(lo)
         print(f'  烘 {name} {len(F)} 面 {size}² 用了 {util:.0%} 走样 {far[0] * 1000:.0f} 毫米 {far[1]:.0%}{" ！" if far[1] > .06 else ""} {time.time() - t:.0f}s', flush=True)

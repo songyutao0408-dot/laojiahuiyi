@@ -69,7 +69,7 @@ function setView(v) {
   orbit.enabled = v !== 'walk'
   camera.up.set(0, 1, 0)
   if (v === 'walk') {
-    camera.fov = fov = 68
+    camera.fov = fov = wide()
     tip = performance.now() + 7000
     $('#help').classList.add('on')
   } else if (v === 'top') {                                      // 上北，能放大、能拖
@@ -94,11 +94,12 @@ function setView(v) {
 }
 for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => setView(b.dataset.v))
 
+const wide = () => innerWidth / innerHeight < .9 ? 84 : 68         // 手机竖着拿，左右看得太窄，放宽
 function stroll(dt) {
   const k = .0042 * camera.fov / 68
   yaw -= input.lookX * k
   pitch = Math.max(-1.35, Math.min(1.35, pitch - input.lookY * k))
-  fov = Math.max(68, Math.min(105, fov + input.zoom))
+  fov = Math.max(wide(), Math.min(105, fov + input.zoom))
   input.lookX = input.lookY = input.zoom = 0
   if (Math.abs(camera.fov - fov) > .01) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix() }
   const [x, y, run] = input.move()

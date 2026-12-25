@@ -406,7 +406,7 @@ def kitchen(P):
     ax = next(o for o in q if base(o) == '左门轴')
     P.prop('厨房门扇', [o for o in ax.children if o.type == 'MESH'], 1500, 768)                  # 人一走近自己推开，不挡人
     P.prop('门口水泥台阶', pick(q, '门口水泥台阶'), 260, 400)
-    P.prop('筛子', pick(q, '圆筛子', '筛子绳'), 900, 512)
+    P.prop('筛子', pick(q, '圆筛子', '筛子绳'), 4200, 900)
     P.prop('辣椒', pick(q, '辣椒', '辣椒把', '辣椒绳'), 3000, 640, out=.005, dist=.02)
     P.prop('扫帚', pick(q, '扫帚'), 2200, 640, out=.008, dist=.03)
     P.solid = True
@@ -437,7 +437,19 @@ def hearth(P):
     P.prop('檩条', pick(q, '檩条'), 420, 700)
     P.prop('厨里窗洞', pick(q, '洞侧', '洞顶', '窗台'), 160, 400)
     P.solid = True
-    P.prop('灶台', pick(q, '灶台正面', '灶台南面', '灶面', '灶膛'), 5200, 1500, out=.012, dist=.04)
+    P.prop('灶台', pick(q, '灶面'), 2600, 1100, out=.012, dist=.04)
+    for n, u, v in (('灶台正面', E, UP), ('灶台南面', S, UP)):                            # 正对着拍：灶口、灰口是整齐的洞，裂缝不破
+        o = pick(q, n)
+        a, b = lowpoly.bounds(o)
+        g = greens.relief(o, np.cross(u, v), miss=None)
+        at = (b[0], a[1], a[2]) if u is E else (a[0], a[1], a[2])
+        P.panel(n, o, at, u, v, b[1] - a[1] if u is E else b[0] - a[0], b[2] - a[2], .0014, front=.04, back=.12, step=.03, shape=g, cut='镂空')
+    a, b = lowpoly.bounds(pick(q, '灶台正面', '灶台南面'))                                # 两面拼起来的转角后头垫一根圆角泥柱，不露缝
+    v = np.array([[b[0] - .024 + .02 * np.cos(i / 10 * 6.2832), a[1] + .024 + .02 * np.sin(i / 10 * 6.2832), z] for z in (a[2], b[2] - .01) for i in range(10)])
+    me = bpy.data.meshes.new('灶台角')
+    me.from_pydata(v.tolist(), [], [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)])
+    P.plain('灶台角', [bpy.data.objects.new('灶台角', me)], (.30, .22, .15), .95)
+    P.prop('灶膛', pick(q, '灶膛'), 600, 512)
     P.solid = False
     P.prop('铁锅', pick(q, '大铁锅', '锅里的水'), 1800, 768)
     P.prop('炭', pick(q, '炭', '灶里的柴'), 2400, 512, out=.004, dist=.02, kind='亮')
@@ -447,7 +459,7 @@ def hearth(P):
     G = units([o for o in q if o not in pots], root=('厨房里头', '北墙挂的'), skip=done, join=[('铝锅', '铝锅盖', '锅盖钮'), ('柴', '地上的柴', '树枝'), ('挂筛', '圆筛子', '筛子绳'), ('辣椒串', '辣椒', '辣椒把', '辣椒绳'), ('电灯', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架'), ('筐', '荆条筐', '玉米棒子', '苞叶'), ('架子', '木架子')])
     P.solid0 = False
     s = dict(solid=True)
-    every(P, '厨', G, opt={'筐': dict(tris=6000, size=900, **s), '蜂窝煤': dict(tris=3600, size=900, **s), '架子': s, '风箱': dict(tris=2600, size=900, **s), '咸菜缸': dict(tris=1500, **s), '面粉袋': dict(tris=1500, **s), '小板凳': s, '辣椒串': dict(tris=2400, size=512), '柴': dict(tris=1400)})
+    every(P, '厨', G, opt={'筐': dict(tris=6000, size=900, **s), '蜂窝煤': dict(tris=3600, size=900, **s), '架子': s, '风箱': dict(tris=2600, size=900, **s), '咸菜缸': dict(tris=1500, **s), '面粉袋': dict(tris=1500, **s), '小板凳': s, '辣椒串': dict(tris=2400, size=512), '柴': dict(tris=1400), '挂筛': dict(tris=4200, size=900)})
     near = lambda x, y: [o for o in pots if np.hypot(*(np.mean([np.array(o.matrix_world) @ np.r_[np.array(c), 1] for c in o.bound_box], 0)[:2] - (x, y))) < .3]
     P.prop('锅耳', [o for o in pots if base(o) == '锅耳'], 300, 200)
     P.prop('洋瓷盆', pick(q, '洋瓷盆', '盆底'), 1400, 512)
@@ -573,10 +585,13 @@ def family(P):
         water = [o for o in M if base(o) in ('洗衣水', '肥皂沫', '肥皂泡', '水里的衣服')]
         rest = [o for o in M if base(o) in ('搓衣板', '搓着的衣服', '脏衣服', '肥皂', '手里的柴')]
         body = [o for o in M if base(o) in ('身体', '眼珠')]
-        cloth = [o for o in M if o not in stool + wash + water + rest + body]
+        knob = [o for o in M if base(o) in ('扣子', '扣子线')]
+        cloth = [o for o in M if o not in stool + wash + water + rest + body + knob]
         P.solid = True
         P.prop(f'{n}衣', cloth, 6000 if n in ('father', 'mother', 'girl') else 4200, 1400 if n in ('father', 'mother') else 1024, out=.006, dist=.02, ao=.02, thin=True)
         P.solid = False
+        if knob:                                                                       # 扣子跟衣服一起减面会成小黑三角
+            P.prop(f'{n}扣', knob, 90 * sum(base(o) == '扣子' for o in knob), 256, out=.002, dist=.006, ao=.002)
         cu = [o for o in L if o.type == 'CURVES']
         col = HAIR[re.sub(r'\d', '', n)]
         brow = [o for o in cu if base(o) == '眉毛']
@@ -618,7 +633,7 @@ def animals(P):
     if not P.has('大黄'):                                                              # 身子按毛的厚度鼓起来，真毛一根根烘在上头，外面再插稀疏的毛边
         X, c = greens.coat(wool)
         O = np.array(greens.out(skin, X[:, 0]))[:, None]
-        P.prop('大黄', m + [greens.ribbons('毛', X, O, .0011, c, vary=.12, tip=.35)], 7000, 1400, out=.016, dist=.04, low=lambda: greens.puff(lowpoly.reduce('大黄_低', m, 7000), X, skin))
+        P.prop('大黄', m + [greens.ribbons('毛', X, O, .0011, c, vary=.12, tip=.35)], 7000, 1400, out=.016, dist=.04, low=lambda: greens.puff(lowpoly.reduce('大黄_低', m, 7000), X, skin), after=greens.soft_ao)
     else:
         P.prop('大黄', m)
     P.solid = False
@@ -636,7 +651,7 @@ def animals(P):
         L = kin(r)
         m = [o for o in L if o.type == 'MESH']
         if base(r) == '大公鸡':
-            P.prop('大公鸡', m, 9000, 1024, out=.004, dist=.015)
+            P.prop('大公鸡', m, 9000, 1024, out=.004, dist=.015, feather=True)
             continue
         P.prop(f'小鸡{i}', m, 700, 192, out=.003, dist=.01)
         greens.hair(P, f'小鸡绒{i}', [o for o in L if o.type == 'CURVES'], (.72, .50, .17), 420, .005, 2, body=[o for o in m if base(o) == '小鸡'], dens=12)

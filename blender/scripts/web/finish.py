@@ -107,7 +107,7 @@ class Yard(Pieces):
         """平的一面就是一个长方形；别的各自展开；一个区域排进一张图，每米的像素数差不多"""
         L = [p for p in self.list if p['region'] == region]
         cross = lambda p: np.linalg.norm(np.cross(p['V'][p['F'][:, 1]] - p['V'][p['F'][:, 0]], p['V'][p['F'][:, 2]] - p['V'][p['F'][:, 0]]), axis=1).sum() / 2
-        dim = lambda p: next((k for n, k in (('枝', .3), ('枣树枝', .45), ('远处', .1), ('野地远', .008), ('野地', .06), ('藤', .5), ('卷须', .3), ('女儿墙里', .1), ('后墙', .4), ('西山墙', .5), ('东山墙', .5), ('屋面', .5)) if p['name'].startswith(n)), 1.0)
+        dim = lambda p: next((k for n, k in (('枝', .3), ('枣树枝', .45), ('远处', .1), ('野地远', .008), ('野地', .06), ('藤', .5), ('卷须', .3), ('女儿墙里', .1), ('后墙', .4), ('西山墙', .5), ('东山墙', .5), ('屋面', .5)) if p['name'].startswith(n)), next((k for n, k in (('发壳', 1.5), ('身', 2.6), ('衣', 2.0), ('大黄', 1.8), ('扣', 2.0)) if p['name'].endswith(n)), 1.0))
         area = sum((p['rect'][0] * p['rect'][1] if p['rect'] else cross(p) * 1.5) * dim(p) ** 2 for p in L)
         d = min(size / area ** .5 * .96, 90)
 
@@ -260,6 +260,13 @@ class Yard(Pieces):
                     self.passes = getattr(self, 'passes', {})
                     self.passes[r, on] = a.reshape(size, size, 4)[::-1].copy()
                     tot = tot + a.reshape(size, size, 4)[::-1]
+                for s in suns + list(lamps) + doors + list(casters):                   # 第三遍：八毫米以内就被挡住的，是压在别的东西底下的点
+                    s.hide_render = True
+                sc.world.light_settings.distance, sc.cycles.samples = .008, 16
+                im.pixels.foreach_set(np.zeros(size * size * 4, 'float32'))
+                bpy.ops.object.bake(type='AO')
+                im.pixels.foreach_get(a)
+                near = a.reshape(size, size, 4)[::-1][..., 0].copy()
             bg.inputs[1].default_value = sky
             for s in suns:
                 s.hide_render = False
@@ -272,6 +279,7 @@ class Yard(Pieces):
             for o in objs:
                 o.data.uv_layers.active = o.data.uv_layers['UVMap']
             np.save(self.tmp / f'{light}_{r}_light.npy', tot.astype('float32'))
+            np.save(self.tmp / f'{light}_{r}_near.npy', near.astype('float16'))
             done.write_text(mark)
             print(f'  {light} {r} 烘光 {time.time() - t:.0f}s', flush=True)
 
@@ -321,7 +329,7 @@ class Yard(Pieces):
                 p['sky'] = np.ones(len(p['M']), 'float32')
                 continue
             c = np.einsum('nij,j->ni', p['M'][:, :3, :3], p['V'].mean(0)) + p['M'][:, :3, 3]
-            if p['kind'] == '毛':                                                       # 毛发是一整件，从上头那一圈看
+            if p['kind'] in ('毛', '羽毛'):                                                       # 毛发是一整件，从上头那一圈看
                 c = np.quantile(p['V'], .9, axis=0)[None] * [0, 0, 1] + np.median(p['V'], 0)[None] * [1, 1, 0]
             s = np.linalg.norm(p['M'][:, :3, 0], axis=1) * np.ptp(p['V'], axis=0).max()
             p['sky'] = np.array([see(q, min(w * .6, .12)) for q, w in zip(c, s)], 'float32')
@@ -409,9 +417,12 @@ class Yard(Pieces):
         for r in self.objs:
             a = np.load(self.tmp / f'{light}_{r}_light.npy')
             on = a[..., 3] > .5
-            dark = on & (a[..., :3].max(-1) <= 1e-7)                                   # 压在别的东西底下、完全照不到的点：从旁边看得见的地方补，墙角才没有黑边
-            hid = dark & (atlas.blur(dark.astype('float32'), 2) > .55 * np.maximum(atlas.blur(on.astype('float32'), 2), .04))
+            hid = on & (np.load(self.tmp / f'{light}_{r}_near.npy') < .3)              # 压在别的东西底下的点：从旁边看得见的地方补，墙角、衣襟才没有黑边
             a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
+            if r == 'kitchen':                                                         # 灶口跟前的柴离火太近，压一压，不然白成一片
+                k = 25 * max(float(np.median(a.max(-1)[on])), 1e-5)
+                m = a.max(-1, keepdims=True)
+                a = np.where(m > k, a / np.maximum(m, 1e-9) * k * (1 + np.log(np.maximum(m / k, 1)) * .8), a)
             rng = float(np.percentile(a.max(-1)[on], 99.7 if r in ('yard', 'far') else 99.95))
             pw = 2 if r in ('yard', 'far') else 4                                      # 屋里亮的地方极亮、暗的地方极暗，多开一次方
             Image.fromarray((np.clip(a / rng, 0, 1) ** (1 / pw) * 255 + .5).astype('uint8')).save(folder / f'{light}_{r}.webp', quality=93, method=5)
