@@ -458,6 +458,27 @@ class Yard(Pieces):
                 B = np.clip(np.stack([1 - b1[k] - b2[k], b1[k], b2[k]], -1), 0, 1)
                 a[y[k], x[k]] = (B / np.maximum(B.sum(1, keepdims=True), 1e-9)) @ L[f]
 
+    def stuck(self, r, a, hid):
+        """门上的倒福离门板只有一毫米，量出来全是“压着的”，补的光不对：直接用它背后那片门板正面的光"""
+        size, by = self.sizes[r], {p['name']: p for p in self.list if p['region'] == r}
+        for name, f in by.items():
+            d = by.get(name.replace('福左', '左扇').replace('福右', '右扇'))
+            if '福' not in name or not d or d is f:
+                continue
+
+            def side(p):
+                T = p['V'][p['F']]
+                n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+                k = np.linalg.norm(n, axis=1)
+                return n / np.maximum(k, 1e-12)[:, None], k, T.mean(1)
+            n = side(f)[0].mean(0)
+            m, k, c = side(d)
+            at = np.clip((d['uv2'].reshape(-1, 3, 2).mean(1) * [1, -1] + [0, 1]) * size, 0, size - 1).astype(int)
+            q = (m @ (n / np.linalg.norm(n)) > .9) & ~hid[at[:, 1], at[:, 0]] & (k > 1e-5) & (abs(c[:, 2] - f['V'][:, 2].mean()) < .5)
+            u = (f['uv2'].reshape(-1, 2) * [1, -1] + [0, 1]) * size
+            lo, hi = np.floor(u.min(0)).astype(int) - 1, np.ceil(u.max(0)).astype(int) + 1
+            a[lo[1]:hi[1], lo[0]:hi[0]] = np.average(a[at[q, 1], at[q, 0]], axis=0, weights=k[q])
+
     def save_light(self, folder, light, eye, rooms, casters, lamps=(), panes=(), leaf=.6):
         """光照图开方压成 8 位；天空和各屋四周各拍一张全景（半精度）；太阳的方向、颜色写进 json"""
         from PIL import Image
@@ -476,6 +497,7 @@ class Yard(Pieces):
                 print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
             a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
             self.soft(r, a, hid)
+            self.stuck(r, a, hid)
             if r == 'kitchen':                                                         # 灶口跟前的柴离火太近，压一压，不然白成一片
                 k = 9 * max(float(np.median(a.max(-1)[on])), 1e-5)
                 m = a.max(-1, keepdims=True)

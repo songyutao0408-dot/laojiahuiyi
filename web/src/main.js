@@ -252,7 +252,8 @@ function hang() {
     const now = Math.atan2(-(c.z - at.z), c.x - at.x), to = Math.atan2(-m.inward[1], m.inward[0])
     let turn = to - now
     turn = Math.atan2(Math.sin(turn), Math.cos(turn))
-    leaves.push({ g, at, full: turn - Math.sign(turn) * .14, k: 0 })
+    const same = leaves.find(l => l.at.distanceTo(at) < .01)      // 门上贴的福字跟着门板转，各算各的会陷进木头里
+    leaves.push({ g, at, full: same ? same.full : turn - Math.sign(turn) * .14, k: 0 })
   }
 }
 function swing(dt) {
