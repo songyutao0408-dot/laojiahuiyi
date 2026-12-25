@@ -192,7 +192,7 @@ def steps(fine=(-4.5, .6)):
         chip = smooth(.235, .275, k)
         depth = .0165 + .004 * noise(P, 25, 8)
         P = P + N * (relief - chip * depth - wear * .007)[..., None]
-        me = mesh('台阶石灰', P, grid_faces(nx, nt, flip=True), attrs={'chip': chip, 'wear': wear})
+        me = mesh('台阶石灰', P, grid_faces(nx, nt, flip=False), attrs={'chip': chip, 'wear': wear})
         obj('台阶石灰', me, mat, col)
         return X, P
 

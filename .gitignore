@@ -7,3 +7,10 @@ textures/fonts/
 # 由脚本生成（云端推不了 Git LFS），用 door_sample.py --save 重新存
 blender/samples/
 textures/human/
+
+# 网页版
+web/node_modules/
+web/dist/
+tools/ktx/
+
+web/public/models/

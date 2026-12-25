@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>老家院子</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#14100c;color:#f3e6d2;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+canvas{display:block;touch-action:none;outline:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#14100c;transition:opacity .8s}
+#load h1{font-size:26px;font-weight:500;letter-spacing:.3em;margin:0 0 0 .3em}
+#bar{width:min(260px,60vw);height:3px;background:#3a2c20;border-radius:2px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#d8a25a}
+#load.off{opacity:0;pointer-events:none}
+#err{font-size:14px;color:#ffb09a;max-width:80vw}
+</style>
+</head>
+<body>
+<div id="load"><h1>老家院子</h1><div id="bar"><i></i></div><div id="err"></div></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -355,7 +355,9 @@ def leaf(name, a, b, dry=False, gloss=.35, rough=.5, through=.42, tag=False):
     n = m.bump(m.math('ADD', m.math('MULTIPLY', vein, -.6), m.noise(p, 40, 3)), .004, .8)
     b1 = m.bsdf(c, rough if not dry else .8, n, **{'Specular_IOR_Level': gloss})
     tl = m.n('ShaderNodeBsdfTranslucent', {'Color': m.hsv(c, h=.485, s=1.15, v=1.9 if not dry else 1.1), 'Normal': n}).outputs[0]
-    return m.done(m.n('ShaderNodeMixShader', {0: through if not dry else .2, 1: b1, 2: tl}).outputs[0])
+    q = m.done(m.n('ShaderNodeMixShader', {0: through if not dry else .2, 1: b1, 2: tl}).outputs[0])
+    q['两色'] = [*a[:3], *b[:3]]                                                       # 网页版照这个给每片叶子调深浅
+    return q
 
 
 def glazed_jar(name='粗陶水缸', dark=None, mid=None, rough=.2):

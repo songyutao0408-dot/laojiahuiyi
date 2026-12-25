@@ -26,6 +26,17 @@ python tools/check_people.py                                                  # 
 FINE=1 python ...                                                             # 人物近景：衣服皮肤再细分一次，多占内存
 ```
 
+网页版（第八阶段）：
+
+```bash
+pip install xatlas; python tools/fetch_ktx.py; (cd web && npm install)         # 头一回
+python blender/scripts/web/look.py web/public/models                            # 颜色查找表（AgX），一次就行
+python blender/scripts/web/door_web.py --scale 1 --light 2048 --samples 40 --tmp 临时夹 --out web/public/models   # 拍平、减面、烘光；--redo 水缸,门扇 只重拍这几样
+python blender/scripts/web/ktx.py 临时夹 door web/public/models && node web/pack.mjs door    # 压贴图、压模型
+(cd web && npx vite build) && node tools/web_shot.mjs "fov=38.9&cam=-.9,1.2,.9,-2.77,1.12,-4" 图.png 1920 1280
+node tools/web_walk.mjs 录像.mp4 960 540 7
+```
+
 ## 约定
 
 - 坐标只在 `core/util.py` 的 `yard()` 里换算；尺寸位置只从 `prompt/layout.py` 读。
@@ -51,6 +62,18 @@ FINE=1 python ...                                                             # 
 - [x] 六、人和动物：父亲和大黄、母亲、小女孩、两个男孩、黑猪、公鸡、小鸡
 - [x] 七、四档时间、夜里的灯、炊烟、灶火；整个院子的成品图
 - [ ] 八、动作、烘焙、网页版：走进去、互动、音乐、单文件 HTML
+
+第八阶段分五步，每步做完给用户看：① 门口样板搬进网页（做好了，对比图在 `renders/web/`，等用户确认）→ ② 整个院子和三间屋，三种视角、手机能走 → ③ 四档时间 → ④ 动作、互动、音乐 → ⑤ 单文件。
+
+## 网页版怎么做的
+
+- 墙、地：正对着拍平成 颜色 / 遮挡·粗糙·金属 / 法线+高低（法线图第四格是高低 ±2.5 cm，网页拿它给每块砖算影子）；大的自动切块，每页 2048
+- 圆的、小的东西：减面 + xatlas + 烘；树干用 `lowpoly.tube` 绕一圈展平；叶子烘小图、成千上万份实例，每片带一个“看得见多少天”
+- 天光和反弹光烘进光照图（sqrt 8 位），太阳直射网页实时算（越远越虚的影子）；几何没变就不重算光
+- 每件拍完存在 `临时夹/pieces/`，断了接着跑；提示“里外反了”的要把网格翻过来，网页只画正面
+- 粗糙度那张不能用 basis-lz 压，会串色（树皮发紫发绿）；三维软件里两棵树的次序按 `LAYOUT` 取，别按集合名字
+- 整院拍平和渲成品图不能同时跑，内存不够会被系统杀掉
+- `web/public/models/` 不入库，用上面的命令重做
 
 ## 下次注意
 
