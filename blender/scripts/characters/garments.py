@@ -47,6 +47,32 @@ def laplace(V, F, n=1, k=.5, fix=None):
     return V
 
 
+def hem(P, R, F, part, under, high=.10, gap=.004, turns=160):
+    """衣摆：模拟时胯两边容易卷起小角，像撕破了。边沿顺着抹平，再从裤子上托起来一点。under：底下那件的 (点, 面)"""
+    from mathutils.bvhtree import BVHTree
+    P = P.astype(float).copy()
+    e, c = np.unique(np.sort(np.concatenate([F[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0, return_counts=True)
+    z0 = R[part == 0, 2].min()
+    w = np.where(part == 0, np.clip(1 - (R[:, 2] - z0 - .02) / high, 0, 1), 0)
+    rim = e[(c == 1) & (R[e, 2].max(1) < z0 + .03)]
+    edge = np.zeros(len(P), bool)
+    edge[rim] = True
+    both = np.concatenate([e[~edge[e[:, 0]]], e[~edge[e[:, 1]]][:, ::-1], rim, rim[:, ::-1]])          # 边上的点只跟着边走，里头的跟着四周走
+    n = np.bincount(both[:, 0], minlength=len(P)).clip(1)[:, None]
+    tree = BVHTree.FromPolygons(under[0].tolist(), under[1].tolist())
+    near = np.nonzero(w > 0)[0]
+    for t in range(turns):
+        s = np.zeros_like(P)
+        np.add.at(s, both[:, 0], P[both[:, 1]])
+        P += (s / n - P) * w[:, None] * .5
+        if t % 10 == 9 and t < turns - 9:                                                  # 最后几遍只抹不托，不然托出小刺
+            for i in near:
+                q, no, _, d = tree.find_nearest(P[i], .03)
+                if q is not None and (P[i] - np.array(q)) @ np.array(no) < gap:
+                    P[i] = np.array(q) + np.array(no) * gap
+    return P
+
+
 def tidy(V, F, limit=.40, rounds=3, rest=None):
     """把布料模拟里揉成一团的碎褶抚平：只动皱得不像话的地方，正常的褶子留着"""
     E, c = edges(F)

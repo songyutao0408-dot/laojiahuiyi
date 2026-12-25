@@ -283,7 +283,8 @@ def cap(P, name, objs, color, body, center, tris=2600, size=1024, voxel=.0045, f
 
 
 def unbury(V, F, uv, m):
-    """几层衣服叠在一起，有几处互相陷进去，量出来全黑，露在外头就是一块黑斑：用旁边的补"""
+    """几层衣服叠在一起，有几处互相陷进去，量出来全黑，露在外头就是一块黑斑：用旁边的补。布的褶子也压到四成，斜着照才不碎"""
+    calm(V, F, uv, m, .4)
     r, ok = m['orm'][..., :1].astype('float32'), m['orm'][..., :3].max(-1) > 0
     good = ok & (atlas.blur((r[..., 0] < .12).astype('float32'), 1) < .01)
     m['orm'][..., 0] = np.where(ok, atlas.fill(np.repeat(r, 3, -1), good, 24)[..., 0] * .7 + .3, 0)
@@ -342,11 +343,11 @@ def tuck(cloth, then=None, near=.02, by=.005):
     return f
 
 
-def calm(V, F, uv, m):
+def calm(V, F, uv, m, k=.3):
     """真皮肤会透光，毛孔的影子很淡；网页里不透光，起伏压到三成，不然斜着照像砂纸"""
     n = m['normal']
-    n[..., :3] = (n[..., :3] - [.5, .5, 1]) * .3 + [.5, .5, 1]
-    n[..., 3] = (n[..., 3] - .5) * .3 + .5
+    n[..., :3] = (n[..., :3] - [.5, .5, 1]) * k + [.5, .5, 1]
+    n[..., 3] = (n[..., 3] - .5) * k + .5
 
 
 def glossy(V, F, uv, m):

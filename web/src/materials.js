@@ -13,7 +13,7 @@ const fogged = s => {
 
 // 三维的平滑随机数，跟着东西的真实位置走
 const GRAIN = `
-vec2 jig = vec2(0.);
+vec2 jig = vec2(0.), jigN = vec2(0.);
 float spot(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float grain(vec3 p) {
   vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -39,18 +39,20 @@ export function lit(m, light, range, kind = '', pow = 2) {
           vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
           float px = length(fwidth(at)), n = 0.;
           float big = (1. - smoothstep(.25, 1.1, step1)) * dull;
-          float loose = (1. - smoothstep(1., 2.6, step1)) * dull * smoothstep(.0016, .003, px / step1);     // 只打散粗的：土、墙；布的花纹不动
+          float soft = (1. - smoothstep(1., 2.6, step1)) * dull;
+          float loose = soft * smoothstep(.0016, .003, px / step1);     // 只打散粗的：土、墙；布的花纹不动，光打散起伏
           vec2 go = vec2(0.);
-          if (big + loose > .01) {
+          if (big + soft > .01) {
             go = vec2(grain(at * 260.), grain(at.zxy * 260. + 7.3)) - .5;
             n = (grain(at * 170.) - .5) * (1. - smoothstep(.002, .006, px)) + (grain(at * 430. + 3.1) - .5) * (1. - smoothstep(.0008, .0024, px)) * .8;
           }
           jig = go * loose * 8. / size;
+          jigN = go * soft * 8. / size;
           diffuseColor *= texture2D(map, vMapUv + jig);
           diffuseColor.rgb *= 1. + n * big * .34;
         }
         #endif`)
-      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv )', 'vNormalMapUv + jig )'))
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv )', 'vNormalMapUv + jigN )'))
       .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replaceAll('vRoughnessMapUv )', 'vRoughnessMapUv + jig )'))
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.specularColor *= mix(1., .35, smoothstep(.55, .85, texelRoughness.g) * (1. - metalnessFactor))${kind === 'cut' ? ' * .4' : ''}; material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);      // 土、砖、布这些粗东西几乎不反光`)
@@ -70,10 +72,10 @@ export function lit(m, light, range, kind = '', pow = 2) {
                 if (up > .05 && abs(det) > 1e-14 && length(px) < .02) {
                   vec3 T = (px * uy.y - py * ux.y) / det, B = (py * ux.x - px * uy.x) / det;       // 贴图走一格，世界里走多远
                   vec2 go = vec2(dot(L, T) / dot(T, T), dot(L, B) / dot(B, B));                    // 朝太阳走一米，贴图上走多少
-                  float h0 = texture2D(normalMap, vNormalMapUv + jig).a, sh = 0., j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+                  float h0 = texture2D(normalMap, vNormalMapUv + jigN).a, sh = 0., j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
                   for (int i = 0; i < 8; i++) {
                     float d = (float(i) + .3 + j) / 8. * .022 / max(up, .3);                         // 最多看 2 厘米高的坎
-                    float h = textureLod(normalMap, vNormalMapUv + jig + go * d, 0.).a;
+                    float h = textureLod(normalMap, vNormalMapUv + jigN + go * d, 0.).a;
                     sh = max(sh, clamp(((h - h0) * .05 - d * up - .0006) / .0016, 0., 1.));
                   }
                   dent = min(dent, 1. - sh);
@@ -140,6 +142,7 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut
         #endif`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float through; uniform vec3 tintA, tintB; varying float vTint, vSky;')
+      .replace('#include <normal_fragment_begin>', hair ? THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0') : '#include <normal_fragment_begin>')      // 毛按皮的朝向受光，不分正反面
       .replace('#include <map_fragment>', `${cut ? `
         vec2 tx = vMapUv * vec2(textureSize(map, 0));
         float lodAt = .5 * log2(max(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx))), 1e-6));
@@ -176,7 +179,7 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut
         #endif
         material.diffuseColor = keepColor;`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-        irradiance *= .12 + vSky * (.35 + .75 * vSky);                      // 看不见天的地方暗
+        irradiance *= ${hair ? '.62 + .38 * vSky' : '.12 + vSky * (.35 + .75 * vSky)'};                      // 看不见天的地方暗
         radiance *= vSky;`)
     if (far) fogged(s)
   }

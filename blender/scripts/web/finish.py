@@ -354,6 +354,8 @@ class Yard(Pieces):
             if Q is None or not len(Q):
                 continue
             Q = Q[:, :2] * [1, -1]
+            if p['name'] == '玉米秸':                                                   # 才二十厘米高，散开的梢子一抬脚就过去了，只有靠厨房墙压实的那头挡人；不然西北屋门口就堵死了
+                Q = Q[Q[:, 0] < np.quantile(Q[:, 0], .5)]
             best = None
             for a in np.radians(np.arange(0, 90, 3)):
                 c, s = np.cos(a), np.sin(a)
@@ -429,7 +431,7 @@ class Yard(Pieces):
                     np.add.at(s, F[:, k], a[c[:, 1], c[:, 0]] * g[:, None])
                     np.add.at(w, F[:, k], g)
             E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
-            for it in range(10):                                                        # 先把没量着的补上，再抹两遍
+            for it in range(36 if p['name'].endswith(('铺盖', '枕头')) else 10):                                                        # 先把没量着的补上，再抹两遍
                 t, n = np.zeros_like(s), np.zeros_like(w)
                 for i, j in ((0, 1), (1, 0)):
                     np.add.at(t, E[:, i], s[E[:, j]]), np.add.at(n, E[:, i], w[E[:, j]])

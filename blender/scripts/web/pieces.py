@@ -96,8 +96,8 @@ class Pieces:
                 self._panel(name if nx * ny == 1 else f'{name}_{i}{j}', objs, np.asarray(origin, float) + np.asarray(u, float) * x + np.asarray(v, float) * y, u, v, a, b, texel, hs, **k)
 
     @cached
-    def _panel(self, name, objs, origin, u, v, w, h, texel=.0022, holes=(), front=.1, back=.3, step=None, shape=None, off=0.0, cut='', ao=.05, samples=4, soft=False, ticks=((), ())):
-        """一面平的（或微微起伏的）：shape(x, y) 给出沿法线抬多高，step 是网格多密，ticks 是另加的网格线"""
+    def _panel(self, name, objs, origin, u, v, w, h, texel=.0022, holes=(), front=.1, back=.3, step=None, shape=None, off=0.0, cut='', ao=.05, samples=4, soft=False, ticks=((), ()), disc=None):
+        """一面平的（或微微起伏的）：shape(x, y) 给出沿法线抬多高，step 是网格多密，ticks 是另加的网格线，disc=(圆心, 半径) 只要圆里头的"""
         t = time.time()
         u, v, o = (np.asarray(q, float) for q in (u, v, origin))
         n = np.cross(u, v)
@@ -130,6 +130,12 @@ class Pieces:
         F = F[np.r_[keep, keep]]
         A, B = np.meshgrid(X, Y, indexing='ij')
         P = o + A.reshape(-1, 1) * u + B.reshape(-1, 1) * v + n * off
+        if disc:
+            d = P - (o + n * ((np.asarray(disc[0]) - o) @ n))
+            q = np.linalg.norm(d, axis=1)
+            F = F[(q[F] < disc[1]).any(1)]
+            P = P - d * (1 - disc[1] / np.maximum(q, disc[1]))[:, None]
+            A, B = (P - o) @ u, (P - o) @ v
         if shape is not None:
             P = P + n * np.asarray(shape(P)).reshape(-1, 1)
         self.add(name, P, F, np.stack([A.ravel() / w, B.ravel() / h], -1), m, N=n, cut=cut, rect=(w, h))

@@ -243,6 +243,9 @@ def ground(P):
     P.panel('地', near, (-4.6, -8.7, 0), S, E, 11.8, 12.72, .0036, step=.16, **kw)
     P.panel('地西', near, (-7.2, -8.7, 0), S, E, 2.6, 5.8, .0036, step=.16, **kw)
     P.panel('空当地', near, (-7.2, 1.95, 0), S, E, 2.6, 2.07, .005, step=.16, **kw)
+    P.region = 'far'                                                                   # 大门底下：院里的地要伸出去，盖住墙根那道坎
+    P.panel('门口地', near, (-7.36, -8.0, 0), S, E, .17, 3.0, .0036, step=.08, **kw)
+    P.region = 'yard'
     P.leaves('土粒', big, 8, 48, through=0, sway=0)
 
 
@@ -605,7 +608,9 @@ def family(P):
             P.prop('洗衣盆', wash, 5000, 768)
             P.solid = False
             a, b = lowpoly.bounds(water)
-            P.panel('盆里水', water, (a[0], a[1], a[2]), S, E, b[0] - a[0], b[1] - a[1], .0009, front=b[2] - a[2] + .02, back=.02, step=.018, shape=greens.relief(water, (0, 0, 1), miss=(b[2] - a[2]) * .6), cut='镂空')
+            pa, pb = lowpoly.bounds(wash)
+            P.panel('盆里水', water, (a[0], a[1], a[2]), S, E, b[0] - a[0], b[1] - a[1], .0009, front=b[2] - a[2] + .02, back=.02, step=.018, shape=greens.relief(water, (0, 0, 1), miss=(b[2] - a[2]) * .6), cut='镂空',
+                    disc=([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, a[2]], .282))           # 比盆里口小一圈，不从盆帮戳出来
         for i, o in enumerate(rest):
             P.prop(f'{n}_{base(o)}{i}', [o], 900, 512, out=.008, dist=.03)
         c = np.mean([np.array(o.matrix_world @ v.co) for o in pick(M, '眼珠') for v in o.data.vertices], 0)

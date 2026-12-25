@@ -121,9 +121,11 @@ STOOL = {'mother': (0, .045, .170, .095), 'boy6': (0, 0, .23, .10)}             
 
 def settled(name, d, k):
     """模拟好的布：理平碎褶；坐着的人，屁股底下的布压平在板面上"""
-    from characters.garments import tidy
+    from characters.garments import hem, tidy
     from characters.poses import SEAT
     P = tidy(d[k + '_P'], d[k + '_F'], rest=d[k + '_R'])
+    if (name, k) == ('mother', '衬衫'):
+        P = hem(P, d[k + '_R'], d[k + '_F'], d[k + '_part'], (d['裤子_P'], d['裤子_F']))
     if name in STOOL:
         x, y, a, b = STOOL[name]
         top = SEAT[name] + .0015
