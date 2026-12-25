@@ -288,7 +288,7 @@ async function start() {
     camera.position.set(...fixed.slice(0, 3))
     camera.lookAt(...fixed.slice(3))
   }
-  Object.assign(app, { sun, out, light, info, walk, regions: R, whereAt, look: (a, b) => { yaw = a; pitch = b } })
+  Object.assign(app, { sun, out, rt, light, info, walk, regions: R, whereAt, look: (a, b) => { yaw = a; pitch = b } })
   Object.defineProperties(app, { yaw: { get: () => yaw }, pitch: { get: () => pitch }, view: { get: () => view } })
   const rest = (async () => { for (const r of ['kitchen', 'west', 'east']) await region(r); $('#more').classList.remove('on'); app.all = true })()
   if (fixed || q.get('wait')) await rest
@@ -319,7 +319,11 @@ function aim(x, z) {
 
 // ------------------------------------------------------------ 每一帧
 let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
-const EV = { yard: 0, west: 4.7, inner: 5.3, east: 4.7, kitchen: 4.6 }
+const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
+  if (at === 'yard') return 0
+  const L = light.regions[at === 'inner' ? 'west' : at]
+  return Math.max(0, Math.min(6.2, Math.log2(.2 / L.mean) - .5)) + (at === 'inner' ? .6 : 0)
+}
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)
   last = t
@@ -349,7 +353,7 @@ app.tick = tick
 function expose(dt) {
   const c = camera.position, at = whereAt(c.x, c.y, c.z)
   app.at = at
-  let want = light.exposure + (q.get('ev') ? +q.get('ev') : light.ev?.[at] ?? EV[at])
+  let want = light.exposure + (q.get('ev') ? +q.get('ev') : EV(at))
   if (time === 'night') want = light.exposure
   ev = ev === null || fixed ? want : ev + (want - ev) * (1 - Math.exp(-dt * 2.2))
   out.uniforms.exposure.value = 2 ** ev

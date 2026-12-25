@@ -26,15 +26,19 @@ python tools/check_people.py                                                  # 
 FINE=1 python ...                                                             # 人物近景：衣服皮肤再细分一次，多占内存
 ```
 
-网页版（第八阶段）：
+网页版（第八阶段）。`夹` 是随便一个临时夹，贴图、低模都存在里头，别删，断了接着跑：
 
 ```bash
 pip install xatlas; python tools/fetch_ktx.py; (cd web && npm install)         # 头一回
 python blender/scripts/web/look.py web/public/models                            # 颜色查找表（AgX），一次就行
-python blender/scripts/web/door_web.py --scale 1 --light 2048 --samples 40 --tmp 临时夹 --out web/public/models   # 拍平、减面、烘光；--redo 水缸,门扇 只重拍这几样
-python blender/scripts/web/ktx.py 临时夹 door web/public/models && node web/pack.mjs door    # 压贴图、压模型
-(cd web && npx vite build) && node tools/web_shot.mjs "fov=38.9&cam=-.9,1.2,.9,-2.77,1.12,-4" 图.png 1920 1280
-node tools/web_walk.mjs 录像.mp4 960 540 7
+python blender/scripts/web/capture.py walls --tmp 夹 --scale 1                  # 拍一个部分（共 19 个，名字见 parts.ALL）；--redo 大门扇 只重拍这几件
+python blender/scripts/web/peek.py 夹 1 图.png "mother*" 1.55,1.05,1.35,.33,.48,-.05 45    # 不烘光先看拍得对不对，半分钟
+python blender/scripts/web/yard_web.py --tmp 夹 --scale 1 --out web/public/models   # 拼大图、烘光、导出；--quick 看个大概
+python blender/scripts/web/ktx.py 夹 yard,far,west,east,kitchen web/public/models   # 压贴图（等上一步说“全部”再跑，不然新模型配旧光）
+node web/pack.mjs web/public/models yard,far,west,east,kitchen                  # 压模型
+(cd web && npx vite build) && node tools/web_shots.mjs 图夹 yard_east,gate_out 3   # 按成品图的机位连拍，并排对比
+node tools/walk_test.mjs web/public/models/yard.json                            # 走路自检：每间屋都进得去、不穿墙
+node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                            # 量线性亮度，和三维软件对数
 ```
 
 ## 约定
@@ -67,14 +71,19 @@ node tools/web_walk.mjs 录像.mp4 960 540 7
 
 ## 网页版怎么做的
 
-- 墙、地：正对着拍平成 颜色 / 遮挡·粗糙·金属 / 法线+高低（法线图第四格是高低 ±2.5 cm，网页拿它给每块砖算影子）；大的自动切块，每页 2048
-- 圆的、小的东西：减面 + xatlas + 烘；树干用 `lowpoly.tube` 绕一圈展平；叶子烘小图、成千上万份实例，每片带一个“看得见多少天”
-- 天光和反弹光烘进光照图（sqrt 8 位），太阳直射网页实时算（越远越虚的影子）；几何没变就不重算光
-- 每件拍完存在 `临时夹/pieces/`，断了接着跑；提示“里外反了”的要把网格翻过来，网页只画正面
-- 粗糙度那张不能用 basis-lz 压，会串色（树皮发紫发绿）；三维软件里两棵树的次序按 `LAYOUT` 取，别按集合名字
-- 整院拍平和渲成品图不能同时跑，内存不够会被系统杀掉
+- 19 个部分各开一个进程拍，互不影响；`parts.py` 写每件怎么拍：平的 `panel`（正对着拍，带起伏）、立体的 `prop`（减面 + 烘）、叶子 `greens.cards`、头发和毛 `greens.hair / fur`、纱 `gauze`
+- 五个区各自一套大图和光照图：yard、far（远处）、west、east、kitchen；大图 4096，最后一张按需裁小
+- 天光和反弹光烘进光照图，太阳直射网页实时算；法线图第四格是高低 ±2.5 cm，拿它给每块砖算影子；粗糙度那张不能用 basis-lz 压，会串色
+- 网页只画正面：`lowpoly.outward()` 把面翻朝外，两边都看得见的薄片补一层背面，往里错开 0.8 毫米
+- 减面日志里带“！”的是走样了，加面数或者拆开
 - `web/public/models/` 不入库，用上面的命令重做
-- 门口样板还差一点的：水缸沿右边有几道小黑茬（低模破面）、砖缝影子偏碎偏黑、门槛外那条石灰边偏亮；真手机、真显卡上的流畅度还没测（云端没有显卡）
+
+踩过的坑（都修了，别再犯）：
+
+- 衣服只取一层（`thin`），两层减面以后里层会戳出来；人的光照图不能用六面平投，衣襟袖口会串到里层变黑
+- 烘光时金属没有漫反射，要先把金属度关掉，不然铝盆、轮毂全黑
+- 院外杨树林要一起挡光，不然西墙亮三倍
+- 毛发、叶子的贴图缩小级数要限制，不然会混进图集里旁边东西的颜色（头发发红、狗发白）
 
 ## 下次注意
 

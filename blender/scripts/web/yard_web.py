@@ -86,8 +86,8 @@ if a.light == 'night':
 if a.threads:
     bpy.context.scene.render.threads_mode, bpy.context.scene.render.threads = 'FIXED', a.threads
 print(f'合好 {time.time() - t0:.0f}s，挡光的叶子 {len(cast)}', flush=True)
-q = 6 if a.quick else 1
-P.bake_light(a.light, cast, {k: max(v // q, 8) for k, v in dict(yard=64, west=256, east=256, kitchen=256, far=32).items()}, lamps, doors)
+q = 3 if a.quick else 1
+P.bake_light(a.light, cast, {k: max(v // q, 8) for k, v in dict(yard=32, west=96, east=96, kitchen=128, far=32).items()}, lamps, doors)
 
 
 def ground(x, z):

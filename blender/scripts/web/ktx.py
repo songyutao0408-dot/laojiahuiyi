@@ -12,7 +12,7 @@ import sys
 K = pathlib.Path(__file__).resolve().parents[3] / 'tools' / 'ktx'
 HOW = {
     'color': '--format R8G8B8A8_SRGB --assign-tf srgb --encode basis-lz --clevel 2 --qlevel 255',
-    'normal': '--format R8G8B8A8_UNORM --assign-tf linear --encode uastc --uastc-quality 1 --uastc-rdo --uastc-rdo-l 1 --zstd 18',
+    'normal': '--format R8G8B8A8_UNORM --assign-tf linear --encode basis-lz --clevel 2 --qlevel 255',      # uastc 细一点，但大三倍
     'orm': '--format R8G8B8_UNORM --assign-tf linear --scale .5 --encode uastc --uastc-quality 1 --uastc-rdo --uastc-rdo-l 1 --zstd 18',
 }
 

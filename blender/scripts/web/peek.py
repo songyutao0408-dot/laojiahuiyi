@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 tmp, k, out, names, cam, lens = sys.argv[1:7]
 w, h = (int(q) for q in (sys.argv[7:9] or (900, 600)))
@@ -81,7 +81,7 @@ for f in sorted((pathlib.Path(tmp) / 'pieces').glob(f'*@{k}.pkl')):
         me.materials.append(material(maps[p['name']], p['cut']))
         for m in (p['M'] if 'M' in p else [np.eye(4)]):
             o = bpy.data.objects.new(p['name'], me)
-            o.matrix_world = [list(map(float, q)) for q in m]
+            o.matrix_world = Matrix(np.asarray(m, float).tolist())
             sc.collection.objects.link(o)
         n += len(p['F']) * (len(p['M']) if 'M' in p else 1)
 print('面数', n)

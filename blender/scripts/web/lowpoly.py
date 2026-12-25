@@ -132,7 +132,7 @@ def reduce(name, objs, tris, remesh=None, smooth=2, flip=False, clip=None, thin=
     n = sum(len(p.vertices) - 2 for p in o.data.polygons)
     if n > tris:
         o = modify(o, ('DECIMATE', dict(ratio=tris / n, use_collapse_triangulate=True)))
-    outward(o)
+    outward(o, not name.endswith('身_低'))                                              # 身体里头看不见，不补背面
     o.data.materials.clear()
     o.data.shade_smooth()
     return o
@@ -155,7 +155,7 @@ def drift(o, objs, n=600):
     return float(np.quantile(d, .95)), float((d > .01).mean())
 
 
-def outward(o):
+def outward(o, double=True):
     """面都朝外：网页只画正面。封口的按里外翻；不封口的一片（铁皮、布、瓦）打几条线看哪边敞亮，两边都看得见的补一层背面"""
     import bmesh
     from mathutils import Vector
@@ -197,12 +197,16 @@ def outward(o):
         front, back = (np.average([clear(g, s) for g in top], weights=w) for s in (1, -1))
         if back > front:
             turn += isle
-        if min(front, back) > .12:
+        if double and min(front, back) > .35:
             both += isle
     bmesh.ops.reverse_faces(b, faces=turn)
     if both:
         q = bmesh.ops.duplicate(b, geom=both)
         bmesh.ops.reverse_faces(b, faces=[g for g in q['geom'] if isinstance(g, bmesh.types.BMFace)])
+        b.normal_update()
+        for v in [g for g in q['geom'] if isinstance(g, bmesh.types.BMVert)]:            # 和正面错开一点，不然两层叠着，烘光互相遮黑
+            v.co += v.normal * 8e-4
+        print(f'  {o.name} 补背面 {len(both)}/{len(b.faces) - len(both)} 面', flush=True)
     b.to_mesh(o.data)
     b.free()
 

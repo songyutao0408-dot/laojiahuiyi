@@ -397,7 +397,7 @@ def kitchen(P):
         P.panel(f'厨洞上{i}', jamb, (x1 - dd, a, f), E, S, c - a, dd, .004, **kk)
     P.prop('厨房顶板', pick(q, '水泥顶板'), 1400, 1300, texel=.004, out=.02, dist=.05)
     ch = box(q, -7.6, -6.6, 1.0, 2.0, 2.2)
-    P.prop('烟囱', [o for o in ch if base(o) in ('砖', '灰缝', '烟道', '烟囱根')], 1500, 900, out=.02, dist=.05)
+    P.prop('烟囱', [o for o in ch if base(o) in ('砖', '灰缝', '烟道', '烟囱根')], 5000, 900, out=.02, dist=.05)
     P.prop('顶上的砖', [o for o in box(q, z0=2.28) if base(o) == '砖' and o not in ch], 200, 256)
     P.prop('厨房窗', pick(q, '窗框', '窗棂'), 420, 400)
     greens.gauze(P, '塑料布', pick(q, '塑料布'), E, UP, texel=.002, step=.05)

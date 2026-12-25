@@ -108,7 +108,10 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut
         #endif`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float through; uniform vec3 tintA, tintB; varying float vTint, vSky;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace('#include <map_fragment>', `${cut ? `
+        vec2 tx = vMapUv * vec2(textureSize(map, 0));
+        float lodAt = .5 * log2(max(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx))), 1e-6));
+        diffuseColor *= textureLod(map, vMapUv, clamp(lodAt - .3, 0., ${hair ? '3.' : '4.'}));      // 缩得太小会混进图集里旁边东西的颜色` : '#include <map_fragment>'}
         diffuseColor.rgb *= mix(tintA, tintB, vTint);
         ${cut ? `{ // 越远贴图越小，叶子会变瘦，补回来；边上按一个像素的宽度过渡
           vec2 px = vMapUv * vec2(textureSize(map, 0));
@@ -135,7 +138,7 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, cut
         #endif
         material.diffuseColor = keepColor;`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-        irradiance *= .18 + vSky * 1.1;                      // 看不见天的地方暗
+        irradiance *= .1 + vSky * vSky * 1.1;                      // 看不见天的地方暗
         radiance *= vSky;`)
     if (far) fogged(s)
   }

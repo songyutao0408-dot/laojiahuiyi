@@ -65,7 +65,8 @@ class Yard(Pieces):
     def charts(self, p, d, pad):
         """展开一件，每米 d 个点；展过的存着。太碎的（扫帚、树枝、柴火）改从六个方向平着拍，靠外的压在上头"""
         import xatlas
-        f = self.tmp / 'uv2' / (hashlib.md5(p['V'].astype('float32').tobytes() + p['F'].astype('int32').tobytes() + f'{d:.3f}{pad}六面'.encode()).hexdigest() + '.npz')
+        person = p['name'][-1] in '衣身'                                                # 衣襟、袖口是叠着的两层，平着投会串到里层去
+        f = self.tmp / 'uv2' / (hashlib.md5(p['V'].astype('float32').tobytes() + p['F'].astype('int32').tobytes() + f'{d:.3f}{pad}{"散" if person else "六面"}'.encode()).hexdigest() + '.npz')
         if f.exists():
             z = np.load(f)
             return int(z['w']), int(z['h']), z['uv'], z['order']
@@ -78,7 +79,7 @@ class Yard(Pieces):
         a.generate(co, po)
         _, idx, uv = a[0]
         w, h, uv, order = a.width, a.height, uv[idx.ravel()] * [a.width, a.height], np.arange(len(p['F']))
-        if a.chart_count > 60:
+        if a.chart_count > 60 and not person:
             T = p['V'][p['F']]
             n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
             ax = np.abs(n).argmax(1)
@@ -187,9 +188,10 @@ class Yard(Pieces):
 
     def leaves_in(self, skip=('far',)):
         """叶子摆进场景，烘光的时候挡光"""
+        from mathutils import Matrix
         out = []
         for p in self.inst:
-            if p['region'] in skip or p['kind'] in ('土粒',):
+            if p['region'] in skip and p['name'][:2] != '杨树' or p['kind'] in ('土粒',):     # 院外的杨树林挡着西边低处的亮天，少了它西墙要亮三倍
                 continue
             me = bpy.data.meshes.new(p['name'])
             me.from_pydata(p['V'].tolist(), [], p['F'].tolist())
@@ -197,7 +199,7 @@ class Yard(Pieces):
             me.materials.append(self.material(p['page'], p['cut']))
             for m in p['M']:
                 o = bpy.data.objects.new('挡_' + p['name'], me)
-                o.matrix_world = [list(map(float, q)) for q in m]
+                o.matrix_world = Matrix(np.asarray(m, float).tolist())                   # 直接给列表会行列颠倒，位移就丢了
                 out.append(o)
         return out
 
@@ -209,7 +211,7 @@ class Yard(Pieces):
         geo = hashlib.md5(b''.join(np.asarray(p[k], 'float32').tobytes() for p in self.list for k in ('V', 'uv2')) + f'{self.sizes}'.encode()).hexdigest()
         for r, objs in self.objs.items():
             done = self.tmp / f'{light}_{r}_light.txt'
-            mark = f'{geo} {samples[r]}'
+            mark = f'{geo} {samples[r]} {len(casters)}'
             if done.exists() and done.read_text() == mark:
                 print(f'  {r} 的光没变，用上回的', flush=True)
                 continue
@@ -227,6 +229,12 @@ class Yard(Pieces):
                 m.node_tree.links.new(u.outputs[0], nd.inputs[0])
                 m.node_tree.nodes.active = nd
                 tm.append((m, nd, u))
+            dull = []                                                                 # 金属没有漫反射，烘出来是全黑；烘的时候先当不是金属
+            for t_ in {m.node_tree for m, _, _ in tm}:
+                for l in [l for l in t_.links if l.to_socket.name == 'Metallic']:
+                    dull.append((t_, l.from_socket, l.to_socket))
+                    l.to_socket.default_value = 0
+                    t_.links.remove(l)
             for o in objs:
                 o.data.uv_layers.active = o.data.uv_layers['Lightmap']
             bg = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND')
@@ -249,10 +257,14 @@ class Yard(Pieces):
                     bpy.ops.object.bake(type='DIFFUSE')
                     a = np.empty(size * size * 4, 'float32')
                     im.pixels.foreach_get(a)
+                    self.passes = getattr(self, 'passes', {})
+                    self.passes[r, on] = a.reshape(size, size, 4)[::-1].copy()
                     tot = tot + a.reshape(size, size, 4)[::-1]
             bg.inputs[1].default_value = sky
             for s in suns:
                 s.hide_render = False
+            for t_, a, b_ in dull:
+                t_.links.new(a, b_)
             for m, nd, u in tm:
                 m.node_tree.nodes.remove(nd)
                 m.node_tree.nodes.remove(u)

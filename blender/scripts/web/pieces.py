@@ -223,7 +223,7 @@ class Pieces:
         print(f'  叶 {name} {len(groups)} 种 {len(objs)} 份 {time.time() - t:.0f}s', flush=True)
 
     # ------------------------------------------------------------ 收尾
-    def pack(self, name, size=2048):
+    def pack(self, name, size=4096):
         at = atlas.Atlas(size)
         for k, m in self.maps:
             at.add(k, m)
