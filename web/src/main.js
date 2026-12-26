@@ -131,7 +131,7 @@ const get = u => fetch(base + u).then(r => { if (!r.ok) throw new Error('少了�
 const raw = u => fetch(base + u).then(r => { if (!r.ok) throw new Error('少了文件 ' + u); return r.arrayBuffer() })
 const TIMES = ['dawn', 'noon', 'dusk', 'night']
 let time = TIMES.includes(q.get('time')) ? q.get('time') : 'dusk'
-const LAYERS = { kitchen: ['fire'], west: ['lamp', 'tv'], yard: ['lamp'] }       // 能开关的光照得到哪几个区
+const LAYERS = { kitchen: ['fire'], west: ['lamp', 'tv'], yard: ['lamp', 'fire'] }       // 能开关的光照得到哪几个区
 const glow = { fire: 1, lamp: +(q.get('lamp') === 'on'), tv: +(q.get('tv') === 'on') }
 const R = {}                                                      // 每个区域：范围、环境反光、曝光
 let info, light, layers, look, ktx, sun, out, pmrem, sky, smoke
@@ -165,7 +165,7 @@ function wear(r, s) {
   me.mean = L.mean
   u.lightRange.value = L.range
   u.lightPow.value = L.pow
-  u.evenAt.value = r === 'kitchen' ? L.mean : 0
+  u.evenAt.value = r === 'kitchen' ? L.mean + 2 * (layers.fire?.kitchen?.mean || 0) : 0          // 灶火单烘的，也算进去
   me.group.traverse(o => {
     if (!o.isMesh || o.userData.pane) return
     if (o.material.lightMap) o.material.lightMap = s.lmap
@@ -370,6 +370,17 @@ function freeze() {
 }
 for (const b of document.querySelectorAll('#times button')) b.addEventListener('click', () => setTime(b.dataset.t))
 
+// 墙和墙的接缝有头发丝宽的缝，从黑屋子里看会漏进天光，一串白点：墙芯里竖几根黑条堵上
+function plug() {
+  const m = new THREE.MeshBasicMaterial({ color: 0 })
+  for (const [x0, x1, z0, z1, y0, y1] of info.rooms) {
+    const X = [x0 - .08, x1 + .08], Z = [z0 - .08, z1 + .08], x = (x0 + x1) / 2, z = (z0 + z1) / 2
+    const bar = (a, b, c, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); o.position.set(x, y, z); scene.add(o) }
+    for (const a of X) for (const c of Z) bar(.1, y1 - y0, .1, a, (y0 + y1) / 2, c)
+    for (const y of [y0 - .05, y1 + .05]) { for (const a of X) bar(.1, .06, z1 - z0 + .26, a, y, z); for (const c of Z) bar(x1 - x0 + .26, .06, .1, x, y, c) }
+  }
+}
+
 // 门扇：人走近了自己推开
 const leaves = []
 function hang() {
@@ -408,6 +419,7 @@ async function start() {
   out = quad.material = makeOutput(look)
   pmrem = new THREE.PMREMGenerator(renderer)
   ktx = new KTX2Loader(man).setTranscoderPath(import.meta.env.BASE_URL + 'basis/').detectSupport(renderer)
+  plug()
   sky = makeSky(null)
   smoke = makeSmoke(info.chimney, low)
   scene.add(sky, smoke, lamps)
@@ -476,7 +488,7 @@ const EV = at => {                                               // 屋里亮多
   const mean = Math.max(L.mean, Math.sqrt(L.mean * L.range * .012))                       // 太阳直接照进来的屋子，眼睛睁不了那么大
   const e = Math.log2(.2 / mean) - .3 - light.exposure
   if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
-  return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.9 }[time], e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
+  return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.6 }[time], e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
 }
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)

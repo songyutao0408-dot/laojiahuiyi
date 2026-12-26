@@ -213,7 +213,7 @@ class Yard(Pieces):
                 continue
             done = self.tmp / f'{light}_{r}_light.txt'
             geo = hashlib.md5(b''.join(np.asarray(p[k], 'float32').tobytes() for p in self.list if p['region'] == r for k in ('V', 'uv2')) + f'{self.sizes}'.encode()).hexdigest()      # 只看这个区自己变没变
-            mark = f'{geo} {samples[r]}' + ' 火另烘' * (r == 'kitchen')
+            mark = f'{geo} {samples[r]}' + ' 火另烘' * (r in ('kitchen', 'yard'))
             old = next((f for f in self.tmp.glob(f'*_{r}_light.txt') if f.read_text().split(' ')[0] == geo and (self.tmp / f.name.replace('_light.txt', '_near.npy')).exists()), None)      # 形状没变，“压在底下”不用再量
             old = old and np.load(self.tmp / old.name.replace('_light.txt', '_near.npy'))
             if done.exists() and r in keep:
@@ -420,7 +420,7 @@ class Yard(Pieces):
         """人、动物、被褥这些圆乎乎的：光照先收到顶点上、抹匀，再铺回去。拼缝、噪点、一个面一个面的亮暗都没了"""
         size = self.sizes[r]
         for p in self.list:
-            if p['region'] != r or p['rect'] or not (p['name'].endswith(('身', '衣', '发壳', '枕头', '铺盖', '被垛')) or '缸' in p['name'] or p['name'].startswith(('大黄', '猪0', '猪1', '小鸡'))):
+            if p['region'] != r or p['rect'] or not (p['name'].endswith(('身', '衣', '发壳', '枕头', '铺盖', '被垛', '面粉袋')) or '缸' in p['name'] or p['name'].startswith(('大黄', '猪0', '猪1', '小鸡'))):
                 continue
             U = p['uv2'].reshape(-1, 3, 2) * size
             U = np.stack([U[..., 0] - .5, size - U[..., 1] - .5], -1)
@@ -497,7 +497,24 @@ class Yard(Pieces):
         a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
         self.soft(r, a, hid)
         self.stuck(r, a, hid)
+        if r == 'kitchen' and light in ('dawn', 'noon', 'dusk'):                   # 黑屋子里漏进来的一点点亮，按屋里的曝光看就是一块块白斑
+            self.press(a, .0038)
+        if r == 'yard' and light in ('dawn', 'noon', 'dusk'):                      # 厨房的门开着，门板是在屋里看的
+            for p in self.list:
+                if p['name'] == '厨房门扇':
+                    c = np.clip((p['uv2'].reshape(-1, 2) * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
+                    m = np.zeros(a.shape[:2], bool)
+                    for x, y in c.reshape(-1, 3, 2).transpose(0, 2, 1):
+                        m[max(y.min() - 1, 0):y.max() + 2, max(x.min() - 1, 0):x.max() + 2] = True
+                    a[m] = self.press(a[m], .0038)
         return a, on
+
+    @staticmethod
+    def press(a, k):
+        """超过 k 的往下压"""
+        m = a.max(-1, keepdims=True)
+        a[...] = np.where(m > k, a / np.maximum(m, 1e-9) * k * (1 + np.log(np.maximum(m / k, 1)) * .5), a)
+        return a
 
     @staticmethod
     def squeeze(path, a, on, top, pw, half=1):
@@ -517,9 +534,7 @@ class Yard(Pieces):
         for r in regions:
             a, on = self.clean(name, r)
             if name == 'fire':                                                         # 灶口跟前的柴离火太近，压一压，不然白成一片
-                k = 9 * max(float(np.median(a.max(-1)[on])), 1e-5)
-                m = a.max(-1, keepdims=True)
-                a = np.where(m > k, a / np.maximum(m, 1e-9) * k * (1 + np.log(np.maximum(m / k, 1)) * .5), a)
+                self.press(a, .0038)
             J[name][r] = self.squeeze(f.parent / f'{name}_{r}.webp', a, on, 99.95, 4, 2 if r == 'yard' else 1)
         f.write_text(json.dumps(J))
         print('层', name, J[name], flush=True)

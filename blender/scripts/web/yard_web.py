@@ -104,7 +104,7 @@ def layer(name):
     if name == 'fire':
         for l in {l['name']: l for j in J.values() for l in j['lights'] if l['name'].startswith('灶')}.values():
             lamp(l['name'], l['kind'], l['at'], l['energy'], l['color'], l['size'])
-        return ['kitchen']
+        return ['kitchen', 'yard']                                                     # 厨房的门扇算在院子里
     if name == 'lamp':
         lamp('灯泡光', 'POINT', next(c for c in bulbs if inner(c)), 48, (1.0, .66, .34), .018)
         return ['west', 'yard']
@@ -173,10 +173,13 @@ walk = dict(solids=house_walls() + P.rects(ground), steps=dict(H['steps'], z=H['
             doors=[[q['door']['x'], H['rect']['z1'] - .12, 'z', q['door']['width']] for q in H['rooms']] + [[K['rect']['x1'] - .12, K['door']['z'], 'x', K['door']['width']], [-1.5, H['rect']['z0'] + .24 + LAYOUT['WEST_ROOM']['innerDoor']['z'], 'x', .8]])
 where = [dict(at=to_web(c), inner=bool(inner(c))) for c in bulbs]
 chimney = [K['chimney'][k] for k in ('x', 'top', 'z')]
+w_, r_, k_, px = H['wall'], H['rect'], K['rect'], H['partitionX']                      # 几间屋里头的边界（x、z、y），网页拿来堵墙缝
+boxes = [[x0, x1, r_['z0'] + w_, r_['z1'] - w_, FLOOR, H['height'] - .15] for x0, x1 in ((r_['x0'] + w_, -1.62), (-1.38, px - w_ / 2), (px + w_ / 2, r_['x1'] - w_))]
+boxes.append([k_['x0'] + K['wall'], k_['x1'] - K['wall'], k_['z0'] + K['wall'], k_['z1'] - K['wall'], K['floor'], K['height'] - .12])
 if a.light_only:
-    info = json.loads((out / 'yard.json').read_text()) | dict(bulbs=where, chimney=chimney)
+    info = json.loads((out / 'yard.json').read_text()) | dict(bulbs=where, chimney=chimney, rooms=boxes)
 else:                                                                    # 形状、贴图没动，只烘光的时候不用再导出
-    info = dict(regions=P.export(out), glass=[{k: v for k, v in p.items() if k not in 'cn'} for p in panes], walk=walk, moving=moving, bulbs=where, chimney=chimney)
+    info = dict(regions=P.export(out), glass=[{k: v for k, v in p.items() if k not in 'cn'} for p in panes], walk=walk, moving=moving, bulbs=where, chimney=chimney, rooms=boxes)
 (out / 'yard.json').write_text(json.dumps(info, ensure_ascii=False))
 rooms = dict(west=(-3.4, 6.2, 1.9), east=(4.2, 6.2, 1.9), kitchen=(-5.5, .0, 1.5))
 q = 2 if a.quick else 1
