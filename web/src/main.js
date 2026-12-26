@@ -250,6 +250,7 @@ function small(src, group) {
 }
 
 const unpack = b => new Promise((ok, no) => ktx.parse(b, ok, no))
+const doorGain = { value: 1 }                                     // 厨房的门板算在院子里，可是人在厨房里看它，得按厨房的亮度
 async function region(r, say = () => {}) {
   const I = info.regions[r]
   if (!I) return
@@ -289,7 +290,7 @@ async function region(r, say = () => {}) {
     const who = o.geometry.attributes._bone && rig(o.name.slice(2))
     const cut = kind(o.material.name)[1]
     o.material = material(o.material.name)
-    lit(o.material, dress.lmap, L, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', !inside, who ? who.kind === '井' ? '井' : '动' : '')
+    lit(o.material, dress.lmap, o.name.includes('厨房门扇') ? { ...L, u: { ...L.u, gain: doorGain } } : L, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', !inside, who ? who.kind === '井' ? '井' : '动' : '')
     o.material.shadowSide = THREE.DoubleSide
     o.castShadow = cut !== '纱' && r !== 'far' || o.name.startsWith('far')
     o.receiveShadow = true
@@ -527,7 +528,7 @@ async function start() {
   walk = makeWalk(info.walk, { house: [-7.5, 7.5, -9, -4], kitchen: [-7.5, -4.5, -2, 3] })
   acts = makeActs(info, scene, walk)
   play = makePlay({ app, info, scene, camera, acts, walk, sound, glow, shine, ui, time: () => time, exposure: () => out.uniforms.exposure.value,
-    relight: () => { bulbs(); shine(); dirty = 3 } })
+    relight: () => { bulbs(); shine(); dirty = 3; blink = true } })
   if (glow.lamp) bulbs()
   const share = { yard: 0, far: 0 }
   const say = () => { bar.style.width = (100 * (share.yard * .92 + share.far * .08)) + '%' }
@@ -640,6 +641,7 @@ function tick(dt, t) {
 app.tick = tick
 
 // 从院子进屋，眼睛慢慢适应：屋里暗，自动亮上去
+let blink = false                                                // 刚拉灯、开电视：只晃一下眼，别白成一片
 function expose(dt) {
   const c = camera.position, at = whereAt(c.x, c.y, c.z)
   app.at = at
@@ -654,6 +656,7 @@ function expose(dt) {
   let want = light.exposure + (q.get('ev') ? +q.get('ev') : e)
   if (q.get('ev') && at === 'yard') want = light.exposure + +q.get('ev')
   ev = ev === null || fixed ? want : ev + (want - ev) * (1 - Math.exp(-dt * 3))
+  if (blink) { ev = Math.min(ev, want + 1.1); blink = false }
   out.uniforms.exposure.value = 2 ** ev
   const now = ev - light.exposure
   app.ev = now
@@ -661,6 +664,7 @@ function expose(dt) {
     const own = r === (at === 'inner' ? 'west' : at) ? now : EV(r === 'far' ? 'yard' : r)
     R[r].gain.value = view === 'walk' && !fixed ? 2 ** ((own - now) * (r === 'yard' || r === 'far' ? .45 : .5)) : 1
   }
+  if (R.yard) doorGain.value = at === 'kitchen' ? 2 ** ((time === 'dawn' ? -.2 : -.08) * Math.max(0, now)) : R.yard.gain.value
   dazzle()
 }
 // 屋里眼睛睁得大，照进来的那块太阳不能白成一片；炭火跟着曝光走
