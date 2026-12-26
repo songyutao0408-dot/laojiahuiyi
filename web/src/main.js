@@ -176,7 +176,7 @@ function wear(r, s) {
 
 // 能开关的光亮多少
 function shine() {
-  for (const r in R) for (const [i, n] of (LAYERS[r] || []).entries()) R[r].lights.u['layerK' + i].value = glow[n] * (layers[n]?.[r]?.range || 0)
+  for (const r in R) for (const [i, n] of (LAYERS[r] || []).entries()) R[r].lights.u['layerK' + i].value = glow[n] * (layers[n]?.[r]?.range || 0) * (n === 'fire' && time === 'noon' ? .55 : 1)          // 大晌午，灶火没那么显
 }
 
 async function region(r, say = () => {}) {
@@ -476,7 +476,7 @@ const EV = at => {                                               // 屋里亮多
   const mean = Math.max(L.mean, Math.sqrt(L.mean * L.range * .012))                       // 太阳直接照进来的屋子，眼睛睁不了那么大
   const e = Math.log2(.2 / mean) - .3 - light.exposure
   if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
-  return Math.max(0, Math.min(8, e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
+  return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.9 }[time], e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
 }
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)
