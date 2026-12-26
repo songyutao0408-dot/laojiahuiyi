@@ -41,7 +41,7 @@ float grain(vec3 p) {
 // 光照图存的是开了方的（光/最大值），8 位也不断层。u：这个区共用的一套数，换时间只改它
 //   layers：能开关的光（灶火、里屋的灯、电视），各自一张图，亮多少看 layerK
 export function lights(names, even) {
-  const u = { lightRange: { value: 1 }, lightPow: { value: 2 }, gain: { value: 1 }, evenAt: { value: 0 } }
+  const u = { lightRange: { value: 1 }, lightPow: { value: 2 }, gain: { value: 1 }, evenAt: { value: 0 }, seenK: { value: 2.2 } }
   for (let i = 0; i < names.length; i++) { u['layer' + i] = { value: black }; u['layerK' + i] = { value: 0 } }
   return { u, names, even }
 }
@@ -64,7 +64,7 @@ export function lit(m, light, L, kind = '', outdoors = true, boned = '') {
     }
     if (boned === '井') Object.assign(s.uniforms, { pool: pool.at, poolK: pool.amp, poolT: pool.t })
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float lightRange, lightPow, evenAt, beamIn;' + (boned === '井' ? 'uniform vec4 pool; uniform float poolK, poolT;' : '') + names.map((_, i) => `uniform sampler2D layer${i}; uniform float layerK${i};`).join(' ') + GRAIN)
+      .replace('#include <common>', '#include <common>\nuniform float lightRange, lightPow, evenAt, seenK, beamIn;' + (boned === '井' ? 'uniform vec4 pool; uniform float poolK, poolT;' : '') + names.map((_, i) => `uniform sampler2D layer${i}; uniform float layerK${i};`).join(' ') + GRAIN)
       .replace('#include <map_fragment>', kind === 'far' || kind === 'glow' ? '#include <map_fragment>' : `
         #ifdef USE_MAP
         { // 走近了贴图不够细：粗糙的东西（土、砖、布）掺一点真尺寸的细颗粒，压缩留下的方块也打散
@@ -145,7 +145,7 @@ export function lit(m, light, L, kind = '', outdoors = true, boned = '') {
         #endif
         #if defined(USE_ENVMAP) && defined(STANDARD)
           vec3 env = getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);
-          float seen = texelRoughness.r * clamp(dot(lt, vec3(.333)) * 2.2, 0., 1.);   // 背光、墙角里反光也暗
+          float seen = texelRoughness.r * clamp(dot(lt, vec3(.333)) * seenK, 0., 1.);   // 背光、墙角里反光也暗：跟这间屋平常多亮比
           radiance += env * seen;
         #endif`)
     adapted(s, u.gain)                                             // 倒着套：先远雾，再薄雾，最后眼睛适应

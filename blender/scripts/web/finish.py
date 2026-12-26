@@ -107,7 +107,7 @@ class Yard(Pieces):
         """平的一面就是一个长方形；别的各自展开；一个区域排进一张图，每米的像素数差不多"""
         L = [p for p in self.list if p['region'] == region]
         cross = lambda p: np.linalg.norm(np.cross(p['V'][p['F'][:, 1]] - p['V'][p['F'][:, 0]], p['V'][p['F'][:, 2]] - p['V'][p['F'][:, 0]]), axis=1).sum() / 2
-        dim = lambda p: next((k for n, k in (('铺盖', 1.6), ('枝', .3), ('枣树枝', .45), ('远处', .1), ('野地远', .008), ('野地', .06), ('藤', .5), ('卷须', .3), ('女儿墙里', .1), ('后墙', .4), ('西山墙', .5), ('东山墙', .5), ('屋面', .5)) if p['name'].startswith(n)), next((k for n, k in (('发壳', 1.5), ('身', 2.6), ('衣', 2.0), ('大黄', 1.8), ('扣', 2.0)) if p['name'].endswith(n)), 1.0))
+        dim = lambda p: next((k for n, k in (('铺盖', 1.6), ('枝', .3), ('枣树枝', .45), ('远处', .1), ('野地远', .008), ('野地', .06), ('藤', .5), ('卷须', .3), ('女儿墙里', .1), ('后墙', .4), ('西山墙', .5), ('东山墙', .5), ('屋面', .5)) if p['name'].startswith(n)), next((k for n, k in (('发壳', 1.5), ('身', 2.6), ('衣', 2.0), ('大黄', 1.8), ('扣', 2.0), ('座钟', 3.0), ('座钟脸', 3.0), ('座钟圈', 3.0), ('茶盘', 2.0), ('条几', 1.5), ('柜桌', 1.5), ('电视', 1.5)) if p['name'].endswith(n) or '暖水壶' in p['name'] and k == 2.0), 1.0))
         area = sum((p['rect'][0] * p['rect'][1] if p['rect'] else cross(p) * 1.5) * dim(p) ** 2 for p in L)
         d = min(size / area ** .5 * .96, 90)
 
@@ -148,18 +148,27 @@ class Yard(Pieces):
                 p['F'], p['uv'] = p['F'][boxes[i][3]], p['uv'].reshape(-1, 3, 2)[boxes[i][3]].reshape(-1, 2)
         print(f'  光照图 {region} {size}²，每米 {d:.0f} 个点，用到第 {used} 行', flush=True)
 
-    def merge(self, sizes, moving=()):
+    # 又暗又要凑近看的几件：各自合成一个物体，烘光时单独多采样。厨房门洞算在院子里，可是人在黑屋子里看它，网页里按屋里的亮度看
+    CLOSE = {'yard': ('厨房门洞', ('厨洞左0', '厨洞右0', '厨洞上0', '厨房门框')),
+             'west': ('外屋家具', ('外_条几', '外_柜桌', '外_椅子', '外_电视', '外_座钟', '座钟脸', '座钟圈', '外_暖水壶', '外_茶盘', '外_茶叶筒'))}
+
+    def close(self, p):
+        tag, names = self.CLOSE.get(p['region'], ('', ()))
+        return tag if p['name'].split('.')[0] in names else ''
+
+    def merge(self, sizes, moving=(), ghosts=()):
         """按区域、大图合成几个物体，展开光照 UV。moving：门扇，各自单独一个物体；装了骨头的（rig.py）一个人一组"""
         self.objs, self.sizes = {}, sizes
         for r in sizes:
             if not any(p['region'] == r for p in self.list):
                 continue
             self.spread(r, sizes[r])
+            self.list = [p for p in self.list if p['region'] != r or p['name'] not in ghosts]        # 占位的：格子留着，东西不要了
             self.objs[r] = []
             G = {}
             for p in self.list:
                 if p['region'] == r:
-                    G.setdefault((p['page'], p['cut'] or '', '动_' + p['actor'] if 'actor' in p else '动_' + p['name'] if p['name'] in moving else ''), []).append(p)
+                    G.setdefault((p['page'], p['cut'] or '', '动_' + p['actor'] if 'actor' in p else '动_' + p['name'] if p['name'] in moving else self.close(p)), []).append(p)
             for (pg, cut, own), L in sorted(G.items()):
                 n = np.cumsum([0] + [len(p['V']) for p in L])
                 V, N = (np.concatenate([p[k] for p in L]) for k in 'VN')
@@ -218,8 +227,9 @@ class Yard(Pieces):
             o.hide_render = o.hide_render or (o.type == 'LIGHT' and o.data.type == 'SUN')
         suns = [] if only else [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
         jobs = [(r, objs, samples[r], '') for r, objs in self.objs.items()]
-        door = [o for o in self.objs.get('yard', []) if o.name.startswith('动_厨房门扇')]                # 厨房门扇算在院子里，可是在黑屋子里看的，采样要多得多
-        jobs += [('yard', door, 768 if samples['yard'] > 10 else 32, '门')] * bool(door)
+        for r, (tag, _) in self.CLOSE.items():
+            L = [o for o in self.objs.get(r, []) if o.name.startswith(tag)]
+            jobs += [(r, L, 768 if samples['yard'] > 10 else 32, tag)] * bool(L)
         for r, objs, n_, part in jobs:
             if only and r not in only:
                 continue
@@ -307,7 +317,8 @@ class Yard(Pieces):
             else:
                 np.save(f, tot.astype('float32'))
                 np.save(self.tmp / f'{light}_{r}_near.npy', near.astype('float16'))
-                (self.tmp / f'{light}_{r}门_light.txt').unlink(missing_ok=True)
+                for q in self.tmp.glob(f'{light}_{r}?*_light.txt'):                   # 整区重烘了，单独补的也要跟着重补
+                    q.unlink()
             done.write_text(mark)
             print(f'  {light} {r}{part} 烘光 {time.time() - t:.0f}s', flush=True)
 
@@ -516,8 +527,8 @@ class Yard(Pieces):
         c = np.clip((c * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
         if on[c[:, 1], c[:, 0]].mean() < .85:
             print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
-        if r == 'kitchen':                                                         # 一两个特别亮的噪点，去噪去不掉，会留下白星子：摊给周围一圈，总的光不能少
-            self.share_out(a, on & ~hid)
+        if r in ('kitchen', 'west', 'east'):                                       # 一两个特别亮的噪点，去噪去不掉，会留下白星子：摊给周围一圈，总的光不能少
+            self.share_out(a, on & ~hid, k=6 if r == 'kitchen' else 10)
         a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
         self.soft(r, a, hid)
         self.stuck(r, a, hid)
@@ -571,8 +582,8 @@ class Yard(Pieces):
         f.write_text(json.dumps(J))
         print('层', name, J[name], flush=True)
 
-    def save_light(self, folder, light, eye, rooms, casters, lamps=(), panes=(), leaf=.6, more=None):
-        """光照图开方压成 8 位；天空和各屋四周各拍一张全景（半精度）；太阳的方向、颜色写进 json"""
+    def save_light(self, folder, light, eye, rooms, casters, lamps=(), panes=(), leaf=.6, more=None, air=None):
+        """光照图开方压成 8 位；天空和各屋四周各拍一张全景（半精度）；太阳的方向、颜色写进 json。air：只重拍这几处的全景，别的用原来的"""
         folder = pathlib.Path(folder)
         sc = bpy.context.scene
         s = next(o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN')
@@ -585,10 +596,13 @@ class Yard(Pieces):
                                           2 if r in ('yard', 'far') and light != 'night' else 4)          # 屋里、夜里：亮的极亮、暗的极暗，多开一次方
         all_ = self.everything() + list(casters) + [s] + list(lamps)
         out['sky'], out['env'] = [1024, 512], [512, 256]
-        self.panorama(folder / f'{light}_sky.bin', [], eye, 1024, 512, 16)
-        self.panorama(folder / f'{light}_env_yard.bin', all_, eye, 512, 256, 64)
+        same = lambda k: air is not None and k not in air and (folder / f'{light}_{k}.bin').exists()
+        if not same('sky'):
+            self.panorama(folder / f'{light}_sky.bin', [], eye, 1024, 512, 16)
+        if not same('env_yard'):
+            self.panorama(folder / f'{light}_env_yard.bin', all_, eye, 512, 256, 64)
         for r, p in rooms.items():
-            if r in self.objs:
+            if r in self.objs and not same(f'env_{r}'):
                 self.panorama(folder / f'{light}_env_{r}.bin', all_, p, 512, 256, 128)
         spots, near = [], []                                                           # 玻璃映的是它跟前的景：每扇窗前头半米拍一张
         for g in panes:
@@ -598,11 +612,12 @@ class Yard(Pieces):
             if k == len(spots):
                 spots.append(p)
             near.append(k)
-        blob = b''
-        for q in spots:
-            self.panorama(self.tmp / 'probe.bin', all_, q, 512, 256, 48)
-            blob += (self.tmp / 'probe.bin').read_bytes()
-        (folder / f'{light}_glass.bin').write_bytes(blob)
+        if not same('glass'):
+            blob = b''
+            for q in spots:
+                self.panorama(self.tmp / 'probe.bin', all_, q, 512, 256, 48)
+                blob += (self.tmp / 'probe.bin').read_bytes()
+            (folder / f'{light}_glass.bin').write_bytes(blob)
         out['glass'] = near
         (folder / f'{light}.json').write_text(json.dumps(out))
         print('光', {k: v for k, v in out.items() if k != 'glass'}, flush=True)

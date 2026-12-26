@@ -1,4 +1,4 @@
-"""东墙头上的五彩大公鸡、院子里的十只小鸡。羽毛一片片插上去。"""
+"""三马车栏板上的五彩大公鸡、院子里的十只小鸡。羽毛一片片插上去。"""
 import numpy as np
 
 from animals.clay import Clay, _unit, fur, sample
@@ -83,26 +83,45 @@ def skin_mat(name, color, rough=.5, scale=420.0, depth=.0011, sss=.2):
     return m.done(m.bsdf(c, rough, m.bump(m.n('ShaderNodeTexVoronoi', {'Vector': q, 'Scale': scale}).outputs[0], depth), **{'Subsurface_Weight': sss, 'Subsurface_Radius': (.008, .002, .001), 'Subsurface_Scale': .6}))
 
 
-def legs(x, hip, knee, foot, r, toes, mat, claw, col, f, spur=False, s0=1.0):
-    """两条腿、四个脚趾"""
+def legs(x, hip, knee, foot, r, toes, mat, claw, col, f, spur=False, s0=1.0, perch=None):
+    """两条腿、四个脚趾。perch=(身子转了多少, 杠子半宽)：站在一根东西向的杠子上，两脚都踩在杠子中线，脚趾弯下去抓着"""
     c = Clay(.006 * s0)
+    base = foot
     for s in (1, -1):
-        c.bone([(s * x, *hip), (s * x, *knee), (s * x, *foot)], [r * 1.5, r * 1.15, r], .006 * s0)
+        if perch:
+            a, half = perch
+            e, g = np.array([-np.sin(a), -np.cos(a), 0]), np.array([np.cos(a), -np.sin(a), 0])          # 杠子的朝外、顺长，换到身子自己的方向
+            foot = (base[0] - s * x * e[0] / e[1], base[1])
+            knee_ = (knee[0] + (foot[0] - base[0]) * .55, knee[1])
+        else:
+            knee_ = knee
+        c.bone([(s * x, *hip), (s * x, *knee_), (s * x, *foot)], [r * 1.5, r * 1.15, r], .006 * s0)
         for a, L in ((-28, 1), (0, 1.15), (28, 1), (180, .55)):
             t = np.radians(a)
             d = np.array([np.sin(t), -np.cos(t), 0])
             o = np.array([s * x, foot[0], foot[1]])
+            if perch:                                                                  # 平走到边上，拐过棱，贴着侧面往下
+                d, h = np.cos(t) * e + np.sin(t) * g, r * .75
+                flat, turn, S = half / abs(np.cos(t)), h * np.pi / 2, L * toes
+                def at(q):
+                    b = min(max(q - flat, 0) / h, np.pi / 2)
+                    return o * [1, 1, 0] + d * (min(q, flat) + h * np.sin(b)) + [0, 0, h * np.cos(b) - max(q - flat - turn, 0)]
+                k = np.linspace(0, 1, 9)
+                u = [at(S * q) + [0, 0, (foot[1] - h) * max(1 - q / .3, 0)] for q in k]
+                c.bone(u, list(np.interp(k, [0, .45, 1], [r * .95, r * .85, r * .62])), .003 * s0)
+                put('鸡爪尖', mesh('鸡爪尖', *tube(np.stack([at(S), at(S * 1.08), at(S * 1.17)]), [r * .55, r * .38, r * .08], 8)), claw, col, f)
+                continue
             u = [o + d * L * toes * k + [0, 0, (z_ - 1) * (foot[1] - r * .75)] for k, z_ in ((0, 1), (.45, .55), (1, 0))]
             c.bone(u, [r * .95, r * .85, r * .62], .004 * s0)
-            e = u[-1] + d * toes * .16 * L
-            put('鸡爪尖', mesh('鸡爪尖', *tube(np.stack([u[-1], (u[-1] + e) / 2 + [0, 0, r * .25], e - [0, 0, r * .35]]), [r * .55, r * .38, r * .08], 8)), claw, col, f)
+            e_ = u[-1] + d * toes * .16 * L
+            put('鸡爪尖', mesh('鸡爪尖', *tube(np.stack([u[-1], (u[-1] + e_) / 2 + [0, 0, r * .25], e_ - [0, 0, r * .35]]), [r * .55, r * .38, r * .08], 8)), claw, col, f)
         if spur:
             o = np.array([s * x, foot[0] + r, foot[1] + .035])
             put('鸡距', mesh('鸡距', *tube(np.stack([o, o + [-s * .004, .010, .001], o + [-s * .006, .020, .005]]), [.0045, .0034, .0008], 8)), claw, col, f)
     put('鸡腿', mesh('鸡腿', *c.mesh(r * .32)), mat, col, f)
 
 
-def rooster(f, col):
+def rooster(f, col, perch=None):
     rng = np.random.default_rng(21)
     c = Clay(.05)
     c.blob((0, .010, .300), (.076, .125, .088), -18, tag=0)
@@ -171,7 +190,7 @@ def rooster(f, col):
     put('鸡嘴', mesh('鸡嘴', *k.mesh(.0008)), beast.nose('鸡嘴料', (176, 138, 74), .15), col, f)
     for s in (1, -1):
         ball('鸡眼', (s * .0222, -.1365, .5565), .0050, beast.eyeball('鸡眼珠', (206, 92, 20), .0050), col, f, (s, -.28, .05))
-    legs(.042, (.015, .200), (.030, .125), (.008, .012), .0068, .050, skin_mat('鸡腿皮', (206, 160, 60), .5, 330, .0016, .1), beast.nose('鸡爪料', (120, 96, 60), .1), col, f, True)
+    legs(.042, (.015, .200), (.030, .125), (.008, .012), .0068, .050, skin_mat('鸡腿皮', (206, 160, 60), .5, 330, .0016, .1), beast.nose('鸡爪料', (120, 96, 60), .1), col, f, True, perch=perch)
 
 
 def chick(f, col, peck=False, striped=False, seed=0, n=5500):

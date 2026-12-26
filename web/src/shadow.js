@@ -37,3 +37,39 @@ export function softShadows(quality) {
       return mix(1., s / ${nf}., shadowIntensity);
     }` + a.slice(k)
 }
+
+// 影子图分两层：房子、树这些隔几帧画一次，存一份底；人和动物每帧都在动，每帧拿底子补上他们再用。
+// 不这样的话，影子比人慢一两帧，荡秋千的时候自己的影子落在自己身上，衣服一下黑一下亮
+export function layered(renderer, sun, scene) {
+  const map = renderer.shadowMap, draw = map.render, gl = renderer.getContext(), still = 1, moving = 2
+  const me = { full: true, split: true }
+  let base = null, checked = false
+  const pass = (layer, args, keep) => {
+    const clear = renderer.clear
+    if (keep) renderer.clear = () => {}                              // 底子已经在图上了，别擦
+    sun.shadow.camera.layers.set(layer)
+    map.needsUpdate = true
+    try { draw.apply(map, args) } finally { renderer.clear = clear }
+  }
+  map.render = (...args) => {
+    if (!args[0].length) return
+    if (!me.split) { if (me.full) { sun.shadow.camera.layers.set(0); map.needsUpdate = true; draw.apply(map, args); me.full = false } return }
+    if (me.full || !base) {
+      scene.traverse(o => { if (o.isMesh) o.layers.enable(o.isSkinnedMesh ? moving : still) })
+      pass(still, args)
+      const d = sun.shadow.map.depthTexture
+      if (!base || base.width !== d.image.width) {
+        base?.depthTexture.dispose(); base?.dispose()
+        base = new THREE.WebGLRenderTarget(d.image.width, d.image.height, { depthTexture: new THREE.DepthTexture(d.image.width, d.image.height, d.type) })
+        base.depthTexture.minFilter = base.depthTexture.magFilter = THREE.NearestFilter
+        renderer.initRenderTarget(base)
+      }
+      if (!checked) while (gl.getError()) ;
+      renderer.copyTextureToTexture(d, base.depthTexture)
+      if (!checked) { checked = true; if (gl.getError()) { me.split = false; me.every = true; me.full = true; return map.render(...args) } }          // 有的显卡抄不了，就老老实实每帧全画
+      me.full = false
+    } else renderer.copyTextureToTexture(base.depthTexture, sun.shadow.map.depthTexture)
+    pass(moving, args, true)
+  }
+  return me
+}

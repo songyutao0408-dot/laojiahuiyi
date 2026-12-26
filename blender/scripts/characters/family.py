@@ -243,8 +243,9 @@ def animals():
         pig.build(f, col, q['pose'], i * 3)
     col = collection('鸡')
     r = K['rooster']
-    f = place('大公鸡', col, r['x'], r['z'], r['rot'], r['y'] + .15, r['y'])
-    fowl.rooster(f, col)
+    f = place('大公鸡', col, r['x'], r['z'], r['rot'], y=r['y'])
+    f.location -= f.matrix_basis.to_3x3() @ __import__('mathutils').Vector((0, .008, 0))                    # 脚的正中对准栏板沿
+    fowl.rooster(f, col, (math.radians(r['rot']), r['rail']))
     rng = np.random.default_rng(8)
     for i, q in enumerate(K['chicks']):
         a = rng.uniform(-180, 180) if i > 2 else (-30, 70, -110)[i]

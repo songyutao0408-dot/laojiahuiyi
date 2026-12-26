@@ -40,7 +40,7 @@ def ring(R, r, n=32, k=10):
     return P, grid_faces(n, k + 1, wrap_u=True)
 
 
-def plank_door(col, parent, w, h, z0, wall_t, angles, fu=(None, None), board=None, frame=None, seed=200, side=None, single=False):
+def plank_door(col, parent, w, h, z0, wall_t, angles, fu=(None, None), board=None, frame=None, seed=200, side=None, single=False, leaves=True):
     x0, x1, z1 = -w / 2, w / 2, z0 + h
     board = board or lib.wood('门板_桐油', lib.lin(142, 98, 52), lib.lin(44, 28, 17), 1.0, .55, grime=(z0 + .1, z0 + 1.25), gloss=.12)
     frame = frame or lib.wood('门框', lib.lin(112, 78, 48), lib.lin(40, 27, 18), 1.1, .7, grime=(z0 - .1, z0 + .6))
@@ -57,7 +57,7 @@ def plank_door(col, parent, w, h, z0, wall_t, angles, fu=(None, None), board=Non
     rbox('门洞顶', (w, wall_t - .13, .02), side, col, parent, (0, .145 + (wall_t - .13) / 2, z1 + .01), res=.3, r=.001, rough=0)
     lz0, LH = z0 + .078, h - .156
     LW = (w - 2 * fw) / (1 if single else 2) - .003
-    for k, (hx, sg, ang) in enumerate(((x0 + fw + .001, 1, angles[0]), (x1 - fw - .001, -1, angles[-1]))[:1 if single else 2]):
+    for k, (hx, sg, ang) in enumerate(((x0 + fw + .001, 1, angles[0]), (x1 - fw - .001, -1, angles[-1]))[:(1 if single else 2) if leaves else 0]):
         piv = bpy.data.objects.new(('左' if k == 0 else '右') + '门轴', None)
         piv.empty_display_size = .1
         piv.location = (hx, fy + .02, lz0)

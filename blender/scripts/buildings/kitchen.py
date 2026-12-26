@@ -146,9 +146,8 @@ def build():
     roof(col, B)
     d = K['door']
     f = frame('厨房门口', col, (X1, -d['z'], 0), 90)
-    board = lib.wood('厨房门板', lib.lin(136, 104, 70), lib.lin(44, 32, 24), 1.2, .8, grime=(FL + .05, FL + 1.0))
     fr = lib.wood('厨房门框', lib.lin(112, 84, 58), lib.lin(40, 30, 24), 1.2, .8, grime=(FL, FL + .6))
-    plank_door(col, f, d['width'], d['height'], FL, K['wall'], (36,), (None,), board, fr, seed=500, side=lib.plain('厨房门洞', lib.lin(132, 116, 96)), single=True)
+    plank_door(col, f, d['width'], d['height'], FL, K['wall'], (0,), (None,), None, fr, seed=500, side=lib.plain('厨房门洞', lib.lin(132, 116, 96)), single=True, leaves=False)          # 厨房没有门扇，只有门框
     rbox('门口水泥台阶', (1.12, .36, .09), lib.cement('厨房台阶'), col, f, (0, -.19, .02), res=.010, r=.012, seed=3, rough=.004, chips=12, chip_size=.05, big=.006)
     box('厨房地', X0 + .2, X1 - .1, Y0 + .2, Y1 - .2, -.05, FL - .035, lib.plain('厨房地面', lib.lin(104, 88, 70)), col)
     things(col, e)

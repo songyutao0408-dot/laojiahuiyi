@@ -5,7 +5,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { loadLook, makeOutput } from './look.js'
 import { decoder, get, image, raw, redirect, page } from './files.js'
-import { softShadows } from './shadow.js'
+import { layered, softShadows } from './shadow.js'
 import { beamIn, card, fire, glass, haze, leaf, lights, lit, wind } from './materials.js'
 import { makeBulb, makeSky, makeSmoke, mist } from './air.js'
 import { EYE, makeWalk, whereAt } from './walk.js'
@@ -172,7 +172,7 @@ const LAYERS = { kitchen: ['fire'], west: ['lamp', 'tv'], yard: ['lamp', 'fire']
 const glow = { fire: 1, lamp: +(q.get('lamp') === 'on'), tv: +(q.get('tv') === 'on') }
 const TAP = { x: 0, y: 0, t: 0, n: 0 }
 const R = {}                                                      // 每个区域：范围、环境反光、曝光
-let info, light, layers, look, ktx, sun, out, pmrem, sky, smoke
+let info, light, layers, look, ktx, sun, shade, out, pmrem, sky, smoke
 const names = { yard: '院子', far: '院外', west: '西北屋', east: '东北屋', kitchen: '厨房' }
 
 const pano = (buf, [w, h]) => {
@@ -203,7 +203,8 @@ function wear(r, s) {
   me.mean = L.mean
   u.lightRange.value = L.range
   u.lightPow.value = L.pow
-  u.evenAt.value = r === 'kitchen' ? L.mean + 2 * (layers.fire?.kitchen?.mean || 0) : 0          // 灶火单烘的，也算进去
+  u.evenAt.value = r === 'kitchen' ? L.mean + 2 * (layers.fire?.kitchen?.mean || 0) : 0          // 灶火单烘的，也算进去；西北屋的看人站在哪间，在 expose 里
+  u.seenK.value = r === 'yard' || r === 'far' ? 2.2 : .25 / Math.max(L.mean, 1e-4)               // 屋里的反光也按屋里平常的亮度比，不然铁的、瓷的、上漆的全是黑的
   me.group.traverse(o => {
     if (!o.isMesh || o.userData.pane) return
     if (o.material.lightMap) o.material.lightMap = s.lmap
@@ -217,7 +218,7 @@ function shine() {
   for (const r in R) for (const [i, n] of (LAYERS[r] || []).entries()) R[r].lights.u['layerK' + i].value = glow[n] * (layers[n]?.[r]?.range || 0) * (n === 'fire' && time === 'noon' ? .55 : 1)          // 大晌午，灶火没那么显
 }
 
-// 没有自己光照格子的小件：每个点去找最近的、朝向差不多的邻居，用它那格光
+// 没有自己光照格子的小件（座钟的针）：每个点去找最近的、朝向差不多的邻居，用它那格光
 function small(src, group) {
   src.updateMatrix()
   const s = src.geometry, g = new THREE.BufferGeometry(), n = s.attributes.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), V = new Float32Array(n * 2)
@@ -227,7 +228,6 @@ function small(src, group) {
     v.fromBufferAttribute(s.attributes.normal, i).toArray(N, i * 3)
     V[i * 2] = s.attributes.uv.getX(i); V[i * 2 + 1] = s.attributes.uv.getY(i)
   }
-  const mid = box.getCenter(new THREE.Vector3()), k = src.name.endsWith('脸') ? .72 : 1          // 钟面：靠边那圈是钟圈的暗影，往中间借
   box.expandByScalar(.05)
   for (const o of group.children) {
     const a = o.geometry.attributes
@@ -237,7 +237,7 @@ function small(src, group) {
   for (let i = 0; i < n; i++) {
     let best = 1e9
     for (const q of near) {
-      const d = (q[0] - mid.x - (P[i * 3] - mid.x) * k) ** 2 + (q[1] - mid.y - (P[i * 3 + 1] - mid.y) * k) ** 2 + (q[2] - P[i * 3 + 2]) ** 2 + .004 * (1 - (q[3] * N[i * 3] + q[4] * N[i * 3 + 1] + q[5] * N[i * 3 + 2]))
+      const d = (q[0] - P[i * 3]) ** 2 + (q[1] - P[i * 3 + 1]) ** 2 + (q[2] - P[i * 3 + 2]) ** 2 + .004 * (1 - (q[3] * N[i * 3] + q[4] * N[i * 3 + 1] + q[5] * N[i * 3 + 2]))
       if (d < best) { best = d; U[i * 2] = q[6]; U[i * 2 + 1] = q[7] }
     }
   }
@@ -250,7 +250,7 @@ function small(src, group) {
 }
 
 const unpack = b => new Promise((ok, no) => ktx.parse(b, ok, no))
-const doorGain = { value: 1 }                                     // 厨房的门板算在院子里，可是人在厨房里看它，得按厨房的亮度
+const doorGain = { value: 1 }                                     // 厨房的门洞算在院子里，可是人在厨房里看它，得按厨房的亮度
 async function region(r, say = () => {}) {
   const I = info.regions[r]
   if (!I) return
@@ -272,7 +272,7 @@ async function region(r, say = () => {}) {
     x.anisotropy = max
     ;(maps[p] ||= {})[k] = x
   })))
-  const L = lights(own, r === 'kitchen' ? .3 : 0), gain = L.u.gain, group = new THREE.Group()
+  const L = lights(own, { kitchen: .3, west: +(q.get('even') ?? .28) }[r] || 0), gain = L.u.gain, group = new THREE.Group()
   own.forEach((n, i) => { if (tex[i]) L.u['layer' + i].value = tex[i] })
   const blank = R.yard?.env || new THREE.DataTexture(new Uint8Array(4), 1, 1)
   const kind = n => { const i = n.lastIndexOf('_'); return i < 0 ? [n, ''] : [n.slice(0, i), n.slice(i + 1)] }
@@ -290,7 +290,7 @@ async function region(r, say = () => {}) {
     const who = o.geometry.attributes._bone && rig(o.name.slice(2))
     const cut = kind(o.material.name)[1]
     o.material = material(o.material.name)
-    lit(o.material, dress.lmap, o.name.includes('厨房门扇') ? { ...L, u: { ...L.u, gain: doorGain } } : L, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', !inside, who ? who.kind === '井' ? '井' : '动' : '')
+    lit(o.material, dress.lmap, o.name.startsWith('厨房门洞') ? { ...L, u: { ...L.u, gain: doorGain } } : L, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', !inside, who ? who.kind === '井' ? '井' : '动' : '')
     o.material.shadowSide = THREE.DoubleSide
     o.castShadow = cut !== '纱' && r !== 'far' || o.name.startsWith('far')
     o.receiveShadow = true
@@ -303,7 +303,7 @@ async function region(r, say = () => {}) {
   for (const i of I.instances) {
     const src = parts[i.mesh]
     if (!src) continue
-    if (inside && i.kind === '小件') {                               // 座钟的脸和针：光照借贴着它的那块东西的
+    if (inside && i.kind === '小件') {                               // 座钟的针：光照借贴着它的那块东西的
       const o = small(src, group)
       o.material = material(src.material.name)
       lit(o.material, dress.lmap, L, '', false)
@@ -523,6 +523,7 @@ async function start() {
   sun.shadow.bias = -.00012
   sun.shadow.normalBias = .012
   scene.add(sun, sun.target)
+  shade = layered(renderer, sun, scene)
   putOn(first)
 
   walk = makeWalk(info.walk, { house: [-7.5, 7.5, -9, -4], kitchen: [-7.5, -4.5, -2, 3] })
@@ -557,6 +558,7 @@ async function start() {
     camera.fov = f; camera.updateProjectionMatrix()
     camera.position.set(...c.slice(0, 3)); camera.lookAt(...c.slice(3))
     const at = whereAt(...c.slice(0, 3))
+    if (R.west) R.west.lights.u.evenAt.value = usual(at === 'inner' ? 'inner' : 'west')
     out.uniforms.exposure.value = 2 ** (light.exposure + (at === 'yard' ? e : EV(at)))            // 屋里按人眼适应后的亮度
     dazzle()
     dirty = 1
@@ -577,18 +579,19 @@ function aim(x, z) {
 
 // ------------------------------------------------------------ 每一帧
 let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
-const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
-  if (at === 'yard') return time === 'night' && view === 'walk' && !fixed ? .35 : 0          // 夜里在院子里站一会儿，眼睛也会适应一点
-  if (at === 'inner' && glow.lamp) {                              // 里屋灯拉着了：跟夜里点灯的东北屋一样亮
-    const e = Math.log2(.2 / (.067 + light.regions.west.mean)) - .3 - light.exposure
-    return time === 'night' ? Math.max(-4, e * .8) : Math.max(-1, e)
-  }
+const usual = at => {                                            // 站在这屋里，四周平常多亮：按烘出来的光自己算
+  if (at === 'inner' && glow.lamp) return .067 + light.regions.west.mean                         // 里屋灯拉着了：跟夜里点灯的东北屋一样亮
   const L = light.regions[at === 'inner' ? 'west' : at === 'west' && time === 'night' ? 'east' : at]          // 夜里外屋和东北屋一样的灯，里屋黑着，不能一起平均
-  const mean = Math.max(L.mean, Math.sqrt(L.mean * L.range * .012)) + (at === 'west' && time !== 'night' ? glow.lamp * .0018 + glow.tv * .0012 : 0)                       // 太阳直接照进来的屋子，眼睛睁不了那么大
-  const e = Math.log2(.2 / mean) - .3 - light.exposure
-  if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
-  return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.6 }[time], e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
+  return Math.max(L.mean, Math.sqrt(L.mean * L.range * .012)) + (at === 'west' && time !== 'night' ? glow.lamp * .0018 + glow.tv * .0012 : 0)                       // 太阳直接照进来的屋子，眼睛睁不了那么大
 }
+const EV = at => {                                               // 屋里亮多少：太黑的（傍晚的厨房）也不硬提到发灰
+  if (at === 'yard') return time === 'night' && view === 'walk' && !fixed ? .35 : 0          // 夜里在院子里站一会儿，眼睛也会适应一点
+  const e = Math.log2(.2 / usual(at)) - .3 - light.exposure, up = UP[at] || 0
+  if (at === 'inner' && glow.lamp) return time === 'night' ? Math.max(-4, e * .8) : Math.max(-1, e)
+  if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + up * .7 + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
+  return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.6 }[time], e)) + up + ({ inner: .6, kitchen: 1.1 }[at] || 0)
+}
+const UP = { west: +(q.get('up') ?? .8), inner: +(q.get('up') ?? .8) }                                        // 西北屋摆的东西颜色深，再睁大一点才看得清
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)
   last = t
@@ -660,6 +663,7 @@ function expose(dt) {
   out.uniforms.exposure.value = 2 ** ev
   const now = ev - light.exposure
   app.ev = now
+  if (R.west) { const u = R.west.lights.u.evenAt, to = usual(at === 'inner' ? 'inner' : 'west'); u.value = fixed || !u.value ? to : u.value + (to - u.value) * (1 - Math.exp(-dt * 3)) }
   for (const r in R) {                                           // 别的屋子各按各的亮度，往现在的亮度上靠一半
     const own = r === (at === 'inner' ? 'west' : at) ? now : EV(r === 'far' ? 'yard' : r)
     R[r].gain.value = view === 'walk' && !fixed ? 2 ** ((own - now) * (r === 'yard' || r === 'far' ? .45 : .5)) : 1
@@ -682,7 +686,7 @@ function draw(s) {
   const k = melt ? 1 - (s - melt) / 1.2 : 0
   out.uniforms.fade.value = k > 0 ? k * k * (3 - 2 * k) : 0
   if (k <= 0) melt = 0
-  if (dirty > 0 || n % (low ? 3 : 2) === 0) { renderer.shadowMap.needsUpdate = true; dirty-- }
+  if (dirty > 0 || n % (low ? 3 : 2) === 0 || shade.every) { shade.full = true; dirty-- }
   renderer.setRenderTarget(rt)
   renderer.render(scene, camera)
   renderer.setRenderTarget(null)

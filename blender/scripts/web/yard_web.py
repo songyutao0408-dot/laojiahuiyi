@@ -22,6 +22,8 @@ ap.add_argument('--out', default='web/public/models')
 ap.add_argument('--parts', default='')
 ap.add_argument('--quick', action='store_true', help='光照图小、采样少，只看对不对')
 ap.add_argument('--keep', default='', help='这几个区的光不重烘，用上回的（几何没动、只是别的区改了）')
+ap.add_argument('--ghost', default='', help='去掉的件:它原来排在谁后头。光照格子给它留着，别的件的位置才不变，才能 --keep 沿用旧光')
+ap.add_argument('--air', default=None, help='全景（天、各屋四周、玻璃映的景）只重拍这几张：sky env_yard env_west env_east env_kitchen glass；不写就全拍')
 ap.add_argument('--threads', type=int, default=0)
 a = ap.parse_args()
 t0 = time.time()
@@ -37,7 +39,12 @@ FLOOR = H['floor']
 P = Yard(a.tmp, a.scale)
 J = {p: json.loads(f.read_text()) for p in (a.parts.split(',') if a.parts else parts.ALL) if (f := P.tmp / 'parts' / f'{p}.json').exists()}
 print('有', ' '.join(J), '；还缺', ' '.join(p for p in parts.ALL if p not in J), flush=True)
-P.load([tuple(n) for j in J.values() for n in j['names']])
+names = [tuple(n) for j in J.values() for n in j['names']]
+ghosts = [g for g in a.ghost.split(',') if g]
+for g in ghosts:
+    k = next(i for i, n in enumerate(names) if n[0] == g.split(':')[1])
+    names.insert(k + 1, (g.split(':')[0], *names[k][1:]))
+P.load(names)
 sizes = dict(yard=4096, west=2048, east=2048, kitchen=2048, far=1024)
 if a.quick:
     sizes = {k: v // 2 for k, v in sizes.items()}
@@ -55,14 +62,9 @@ for tag, r in (('西北屋', H['rooms'][0]['door']), ('东北屋', H['rooms'][1]
     for s, k in (('左', -1), ('右', 1)):
         for n in (f'{tag}{s}扇', f'{tag}福{s}'):
             moving.append(hinge(n, r['x'] + k * r['width'] / 2, -H['rect']['z1'], [0, -1]))
-kd = K['door']
-door = next((p for p in P.list if p['name'] == '厨房门扇'), None)
-if door:
-    c = door['V'].mean(0)
-    moving.append(hinge('厨房门扇', K['rect']['x1'], -kd['z'], [-1, 0]))
 spots = {k: v for j in J.values() for k, v in j.get('spots', {}).items()}
 rigs = rig.build(P, spots) if '大黄' in spots else []
-P.merge(sizes, [m['name'] for m in moving])
+P.merge(sizes, [m['name'] for m in moving], [g.split(':')[0] for g in ghosts])
 cast = P.leaves_in()
 lamps = []
 
@@ -106,7 +108,7 @@ def layer(name):
     if name == 'fire':
         for l in {l['name']: l for j in J.values() for l in j['lights'] if l['name'].startswith('灶')}.values():
             lamp(l['name'], l['kind'], l['at'], l['energy'], l['color'], l['size'])
-        return ['kitchen', 'yard']                                                     # 厨房的门扇算在院子里
+        return ['kitchen', 'yard']                                                     # 厨房的门洞算在院子里
     if name == 'lamp':
         lamp('灯泡光', 'POINT', next(c for c in bulbs if inner(c)), 48, (1.0, .66, .34), .018)
         return ['west', 'yard']
@@ -194,7 +196,7 @@ else:                                                                    # 形�
 rooms = dict(west=(-3.4, 6.2, 1.9), east=(4.2, 6.2, 1.9), kitchen=(-5.5, .0, 1.5))
 q = 2 if a.quick else 1
 for name in a.light.split(','):
-    per = {k: max(v // q, 8) for k, v in dict(yard=20 if name == 'night' else 14, west=96, east=96, kitchen=96, far=16).items()}
+    per = {k: max(v // q, 8) for k, v in dict(yard=20 if name == 'night' else 14, west=160, east=96, kitchen=96, far=16).items()}
     if name in ('fire', 'lamp', 'tv'):
         rs = layer(name)
         P.bake_light(name, cast, per, lamps, (), a.keep.split(','), only=rs)
@@ -204,5 +206,5 @@ for name in a.light.split(','):
     P.bake_light(name, cast, per, lamps, doors, a.keep.split(','))
     H_, k = times.HAZE[name]
     more = dict(haze=[c * k for c in H_], mist=times.MIST.get(name, [0, [1, 1, 1]]), smoke=times.SMOKE[name], bulbs=[to_web(o.location) for o in lamps])
-    P.save_light(out, name, (-2.6, .8, 1.5), rooms, cast, lamps, panes, more=more)
+    P.save_light(out, name, (-2.6, .8, 1.5), rooms, cast, lamps, panes, more=more, air=a.air and a.air.split(','))
 print(f'全部 {time.time() - t0:.0f}s', flush=True)

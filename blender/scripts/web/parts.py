@@ -36,8 +36,8 @@ def box(L, x0=-99, x1=99, y0=-99, y1=99, z0=-99, z1=99):
     return out
 
 
-def units(L, root=(), join=(), skip=()):
-    """一件件东西：同一个架子（空物体）下面的算一件；散着的按名字归堆。join 里写哪些名字并成一件"""
+def units(L, root=(), join=(), skip=(), split=()):
+    """一件件东西：同一个架子（空物体）下面的算一件；散着的按名字归堆。join 里写哪些名字并成一件；split 里的架子就算套在别的架子底下，也单独算一件"""
     G = {}
     where = {n: '·'.join(j[:1]) for j in join for n in j}
     for o in L:
@@ -47,6 +47,8 @@ def units(L, root=(), join=(), skip=()):
         while p is not None:
             if base(p) not in root:
                 top = p
+                if base(p) in split:
+                    break
             p = p.parent
         b = base(o)
         key = where.get(b) or where.get(base(top) if top else '') or (top.name if top else b)
@@ -408,8 +410,6 @@ def kitchen(P):
     P.prop('厨房窗', pick(q, '窗框', '窗棂'), 420, 400)
     greens.gauze(P, '塑料布', pick(q, '塑料布'), E, UP, texel=.002, step=.05)
     P.prop('厨房门框', pick(q, '门框', '门框上', '门槛'), 420, 640)
-    ax = next(o for o in q if base(o) == '左门轴')
-    P.prop('厨房门扇', [o for o in ax.children if o.type == 'MESH'], 1500, 1408, fine={'门环': 260})                  # 人一走近自己推开，不挡人
     P.prop('门口水泥台阶', pick(q, '门口水泥台阶'), 260, 400)
     P.prop('筛子', pick(q, '圆筛子', '筛子绳'), 4200, 900)
     P.prop('辣椒', pick(q, '辣椒', '辣椒把', '辣椒绳'), 3000, 640, out=.005, dist=.02)
@@ -513,19 +513,17 @@ def west(P):
         greens.gauze(P, f'蚊帐帘{i}', [o], (0, 1, 0), (0, 0, 1), texel=.004, step=.035)
     P.solid0 = False
     s = dict(solid=True)
-    G = units(q, root=('西北屋',), skip=('蚊帐顶', '蚊帐西', '荷叶边', '蚊帐帘', '灯泡', '灯丝', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架', '表针', '表蒙子', '针轴'), join=[
+    G = units(q, root=('西北屋',), skip=('蚊帐顶', '蚊帐西', '荷叶边', '蚊帐帘', '灯泡', '灯丝', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架', '表针', '表蒙子', '针轴', '表盘', '钟圈'), split=('座钟', '暖水壶', '茶盘'), join=[
         ('炕', '炕板', '炕横木', '炕里头', '炕沿'), ('被垛', '棉花被'), ('蚊帐架', '蚊帐竿', '蚊帐横竿', '蚊帐绑带', '铜钩', '滚边'), ('茶叶筒', '茶叶筒盖'), ('门帘', '门帘竿', '钉子钩')])
     every(P, '外', G, opt={'炕': dict(tris=1600, size=1200, solid=True), '炕席': dict(tris=60, size=900), '被垛': dict(tris=2600, size=1024), '枕头': dict(tris=900, size=512), '条几': dict(tris=1500, size=1024, **s), '柜桌': dict(size=1024, **s),
-                               '椅子': s, '电视': dict(tris=3400, size=900), '圆桌': dict(tris=1500, size=1024, **s), '脸盆架': dict(tris=4000, size=900, **s), '缝纫机': dict(tris=7000, size=1400, **s), '茶盘': dict(tris=2600, size=512), '暖水壶': dict(tris=1500, size=512), '门帘': dict(tris=1600, size=900)})
+                               '椅子': s, '电视': dict(tris=3400, size=900), '圆桌': dict(tris=1500, size=1024, **s), '脸盆架': dict(tris=4000, size=900, **s), '缝纫机': dict(tris=7000, size=1400, **s), '座钟': dict(tris=1600, size=768), '茶盘': dict(tris=3400, size=640), '暖水壶': dict(tris=2400, size=640), '门帘': dict(tris=1600, size=900)})
     for o in pick(q, '表针'):                                                        # 座钟的针单拿出来，网页里走现在的时间
         P.prop('表针时' if o.name == '表针' else '表针分', [o], 40, 32, loose=True)
     P.prop('表针轴', pick(q, '针轴'), 60, 32, loose=True)
-    dial = pick(q, '表盘', '钟圈')                                                    # 走真时间就会有人凑近看：钟面另拍一张清楚的，盖在原来那张上，往外错开 1.2 毫米
-    out = -np.array(dial[0].matrix_world)[:3, 1]
-
-    def lift(V, F, uv, m):
-        V += out / np.linalg.norm(out) * .0012
-    P.prop('座钟脸', dial, 700, 448, loose=True, after=lift)
+    m = np.array(pick(q, '表盘')[0].matrix_world)                                      # 钟面正对着拍一张清楚的：有自己的光照格子，哪一档时间都看得清几点
+    u, v = m[:3, 0] / np.linalg.norm(m[:3, 0]), m[:3, 2] / np.linalg.norm(m[:3, 2])
+    P.panel('座钟脸', pick(q, '表盘'), m[:3, 3] - (u + v) * .0745, u, v, .149, .149, .149 / 640, step=.0093, disc=(m[:3, 3], .0738), front=.004, back=.004, ao=.002)
+    P.prop('座钟圈', pick(q, '钟圈'), 1500, 256, out=.003, dist=.01, ao=.004)
     bulb(P, '外屋', q)
     q = [o for o in C('西北屋_里屋') if o.type == 'MESH']
     G = units(q, root=('西北屋', '西北屋里屋'), skip=('灯泡', '灯丝', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架', '明线', '瓷夹板', '推拉玻璃', '挂历', '挂历夹条', '挂历钉', '挂绳'), join=[('里炕', '炕脸', '炕沿'), ('被垛', '棉花被', '枕头'), ('拉线', '木台', '拉线开关'), ('灯绳', '灯绳坠'), ('蜡滩',)])
@@ -669,7 +667,7 @@ def animals(P):
         L = kin(r)
         m = [o for o in L if o.type == 'MESH']
         if base(r) == '大公鸡':
-            P.prop('大公鸡', m, 9000, 1024, out=.004, dist=.015, feather=True, after=greens.glossy)
+            P.prop('大公鸡', m, 15000, 1536, out=.004, dist=.015, feather=True, after=greens.glossy)
             continue
         P.prop(f'小鸡{i}', m, 700, 192, out=.003, dist=.01)
         greens.hair(P, f'小鸡绒{i}', [o for o in L if o.type == 'CURVES'], (.72, .50, .17), 420, .005, 2, body=[o for o in m if base(o) == '小鸡'], dens=12)
