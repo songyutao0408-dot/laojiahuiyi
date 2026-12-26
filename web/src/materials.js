@@ -146,6 +146,7 @@ export function lit(m, light, L, kind = '', outdoors = true, boned = '') {
         #if defined(USE_ENVMAP) && defined(STANDARD)
           vec3 env = getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);
           float seen = texelRoughness.r * clamp(dot(lt, vec3(.333)) * seenK, 0., 1.);   // 背光、墙角里反光也暗：跟这间屋平常多亮比
+          seen *= mix(1., .25, step(2.21, seenK) * smoothstep(.25, .55, texelRoughness.g) * (1. - metalnessFactor));          // 屋里：木头、布只留一点光泽，不然发白；铁、瓷、玻璃照常
           radiance += env * seen;
         #endif`)
     adapted(s, u.gain)                                             // 倒着套：先远雾，再薄雾，最后眼睛适应

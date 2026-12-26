@@ -462,6 +462,17 @@ function freeze() {
 for (const b of document.querySelectorAll('#times button')) b.addEventListener('click', () => setTime(b.dataset.t))
 
 // 墙和墙的接缝有头发丝宽的缝，从黑屋子里看会漏进天光，一串白点：墙芯里竖几根黑条堵上
+function trim() {
+  // 门上头墙芯的两个窄边夹在墙里，谁也看不见，几乎侧着对人时却会透出来一道白：去掉
+  const core = R.far?.group.getObjectByName('far0')
+  if (core) {
+    const g = core.geometry, P = g.attributes.position, I = g.index.array, v = new THREE.Vector3(), keep = []
+    core.updateWorldMatrix(true, false)
+    const side = i => { v.fromBufferAttribute(P, i).applyMatrix4(core.matrixWorld); return v.y > 1.8 && v.z > -4.25 && v.z < -4.05 && Math.abs(Math.abs(Math.abs(v.x) - 3.75) - .45) < .02 ? Math.sign(v.x) * (Math.abs(v.x) > 3.75 ? 2 : 1) : 0 }
+    for (let i = 0; i < I.length; i += 3) { const a = side(I[i]); if (!(a && a === side(I[i + 1]) && a === side(I[i + 2]))) keep.push(I[i], I[i + 1], I[i + 2]) }
+    g.setIndex(keep)
+  }
+}
 function plug() {
   const m = new THREE.MeshBasicMaterial({ color: 0 })
   for (const [x0, x1, z0, z1, y0, y1] of info.rooms) {
@@ -535,6 +546,7 @@ async function start() {
   const say = () => { bar.style.width = (100 * (share.yard * .92 + share.far * .08)) + '%' }
   await region('yard', x => { share.yard = x; say() })
   await region('far', x => { share.far = x; say() })
+  trim()
   hang()
   if (q.get('fov')) { camera.fov = +q.get('fov'); camera.updateProjectionMatrix() }
   setView(fixed ? 'orbit' : q.get('view') || 'walk')
@@ -586,7 +598,7 @@ const usual = at => {                                            // 站在这屋
 }
 const EV = at => {                                               // 屋里亮多少：太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return time === 'night' && view === 'walk' && !fixed ? .35 : 0          // 夜里在院子里站一会儿，眼睛也会适应一点
-  const e = Math.log2(.2 / usual(at)) - .3 - light.exposure, up = UP[at] || 0
+  const e = Math.log2(.2 / usual(at)) - .3 - light.exposure, up = (UP[at] || 0) * (time === 'dusk' ? .3 : 1)          // 傍晚太阳照得进屋，本来就亮
   if (at === 'inner' && glow.lamp) return time === 'night' ? Math.max(-4, e * .8) : Math.max(-1, e)
   if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + up * .7 + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
   return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.6 }[time], e)) + up + ({ inner: .6, kitchen: 1.1 }[at] || 0)
