@@ -505,18 +505,30 @@ class Yard(Pieces):
         c = np.clip((c * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
         if on[c[:, 1], c[:, 0]].mean() < .85:
             print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
-        if r == 'kitchen':                                                         # 一两个特别亮的噪点，去噪去不掉，会留下白星子
-            for _ in range(2):
-                l = np.where(on, a[..., :3].max(-1), np.nan)
-                q = np.nanmedian(np.stack([np.roll(l, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)]), axis=0)
-                hot = on & (l > 3 * q + 1e-6)
-                a[hot, :3] *= (q / np.maximum(l, 1e-12))[hot][:, None]
+        if r == 'kitchen':                                                         # 一两个特别亮的噪点，去噪去不掉，会留下白星子：摊给周围一圈，总的光不能少
+            self.spread(a, on & ~hid)
         a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
         self.soft(r, a, hid)
         self.stuck(r, a, hid)
         if r == 'kitchen' and light in ('dawn', 'noon', 'dusk'):                   # 黑屋子里漏进来的一点点亮，按屋里的曝光看就是一块块白斑
             self.press(a, .0038)
         return a, on
+
+    @staticmethod
+    def spread(a, on, w=7, k=6):
+        """比周围一圈（15 格见方）平均还亮 k 倍的，多出来的匀给这一圈"""
+        def box(q):
+            for ax in (0, 1):
+                c = np.cumsum(np.pad(q, [(w + 1, w) if i == ax else (0, 0) for i in range(q.ndim)]), axis=ax, dtype='float64')
+                q = np.take(c, range(2 * w + 1, c.shape[ax]), ax) - np.take(c, range(0, c.shape[ax] - 2 * w - 1), ax)
+            return q
+        n = np.maximum(box(on.astype('float32')), 1)
+        for _ in range(3):
+            l = np.where(on, a[..., :3].max(-1), 0)
+            m = (box(l) - l) / np.maximum(n - 1, 1)
+            f = np.where(l > k * m, k * m / np.maximum(l, 1e-12), 1)
+            more = a[..., :3] * ((1 - f) * on)[..., None]
+            a[..., :3] = np.where(on[..., None], a[..., :3] - more + box(more / n[..., None]), a[..., :3])
 
     @staticmethod
     def press(a, k):

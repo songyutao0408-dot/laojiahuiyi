@@ -366,7 +366,7 @@ function freeze() {
   draw(wind.value)
   renderer.copyFramebufferToTexture(shot)
   out.uniforms.old.value = shot
-  melt = performance.now()
+  melt = wind.value || 1e-3
 }
 for (const b of document.querySelectorAll('#times button')) b.addEventListener('click', () => setTime(b.dataset.t))
 
@@ -550,7 +550,7 @@ function dazzle() {
 function draw(s) {
   wind.value = mist.time.value = sky.material.uniforms.t.value = smoke.material.uniforms.t.value = s
   for (const b of lamps.children) b.material.uniforms.k.value = fire.value
-  const k = melt ? 1 - (performance.now() - melt) / 1200 : 0
+  const k = melt ? 1 - (s - melt) / 1.2 : 0
   out.uniforms.fade.value = k > 0 ? k * k * (3 - 2 * k) : 0
   if (k <= 0) melt = 0
   if (dirty > 0 || n % (low ? 3 : 2) === 0) { renderer.shadowMap.needsUpdate = true; dirty-- }

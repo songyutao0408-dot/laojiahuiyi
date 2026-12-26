@@ -12,6 +12,7 @@ const ROUTE = {
   里屋: { from: [-3.4, -6.4], to: [[-2.2, -6.21, 0], [-.4, -6.21, -4], [.2, -5.9, -6]] },
   厨房: { from: [-2.2, .4], to: [[-3.6, -.8, 0], [-5.0, -.75, -14], [-5.2, -.2, -20]] },
   东边: { from: [-1.2, .6], to: [[1.4, .3, 0], [3.75, -2.4, 4], [3.75, -5.2, -6], [4, -6.4, -8]] },
+  一天: { from: [-5.2, 6.4], to: [[-4.4, 4.4, 3], 'noon', [-2.6, 1.1, 4], 'dusk', [-2.7, .0, 2], [-3.41, -1.0, 3], 'night', [-3.41, -2.6, 4], [-3.75, -3.4, 2], [-3.75, -5.4, 0], [-3.4, -6.6, -4]] },      // 配 time=dawn；写着档名的地方换时间
 }[route]
 const root = path.resolve(import.meta.dirname, '../web/dist'), type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm' }
 const srv = createServer(async (q, r) => { try { const p = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); const b = await readFile(p); r.writeHead(200, { 'content-type': type[path.extname(p)] || 'application/octet-stream' }); r.end(b) } catch { r.writeHead(404); r.end() } }).listen(0)
@@ -40,7 +41,15 @@ const turn = async (want, tilt, most) => {                         // 拖鼠标�
 const first = ROUTE.to[0]
 await pg.evaluate(([y]) => __app.look(y, 0), [Math.atan2(-(first[0] - ROUTE.from[0]), -(first[1] - ROUTE.from[1]))])
 for (let i = 0; i < 8; i++) await shot()
-for (const [x, z, tilt] of ROUTE.to) {
+for (const to of ROUTE.to) {
+  if (typeof to === 'string') {                                    // 停下脚，点一下时间按钮，等它化开
+    if (down) { down = false; await pg.keyboard.up('KeyW') }
+    for (let i = 0; i < 12; i++) await shot()
+    await pg.evaluate(t => __app.setTime(t), to)
+    for (let i = 0; i < 34; i++) await shot()
+    continue
+  }
+  const [x, z, tilt] = to
   let stuck = 0, was = null
   for (let i = 0; i < 260; i++) {
     const [px, pz] = await pg.evaluate(() => [__app.walk.pos.x, __app.walk.pos.z])

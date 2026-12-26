@@ -34,12 +34,14 @@ python blender/scripts/web/look.py web/public/models                            
 python blender/scripts/web/capture.py walls --tmp 夹 --scale 1                  # 拍一个部分（共 19 个，名字见 parts.ALL）；--redo 大门扇 只重拍这几件
 python blender/scripts/web/peek.py 夹 1 图.png "mother*" 1.55,1.05,1.35,.33,.48,-.05 45    # 不烘光先看拍得对不对，半分钟
 python blender/scripts/web/yard_web.py --tmp 夹 --scale 1 --out web/public/models   # 只改了一个区，别的加 --keep yard,west,far 沿用旧光（那几个区的形状不能动过）； 拼大图、烘光、导出；--quick 看个大概
+python blender/scripts/web/yard_web.py --tmp 夹 --scale 1 --out web/public/models --light fire,lamp,tv,night,dawn,noon,dusk --light-only   # 只烘光不重导形状；fire 灶火、lamp 里屋灯、tv 电视是单独的层；光已烘过的会沿用，要重烘先删 夹/{档}_{区}_light.*
 python blender/scripts/web/ktx.py 夹 yard,far,west,east,kitchen web/public/models   # 压贴图（等上一步说“全部”再跑，不然新模型配旧光）
 node web/pack.mjs web/public/models yard,far,west,east,kitchen                  # 压模型
 (cd web && npx vite build) && node tools/web_shots.mjs 图夹 yard_east,gate_out 3   # 按成品图的机位连拍，并排对比
 node tools/walk_test.mjs web/public/models/yard.json                            # 走路自检：每间屋都进得去、不穿墙
 node tools/web_views.mjs 图夹                                                     # 三种视角、手机竖屏带界面各截一张，手机真按摇杆走
-node tools/web_walk.mjs 出.mp4 960 540 进门                                     # 录走路视频：进门 / 里屋 / 厨房 / 东边
+node tools/web_walk.mjs 出.mp4 960 540 进门                                     # 录走路视频：进门 / 里屋 / 厨房 / 东边；`一天 time=dawn` 边走边从清晨换到夜里
+# 网址参数：?time=dawn|noon|dusk|night  ?lamp=on  ?tv=on  ?quality=low；截图、录像工具最后一个参数可以带这些
 node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                            # 量线性亮度，和三维软件对数
 ```
 
@@ -69,7 +71,7 @@ node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                      
 - [x] 七、四档时间、夜里的灯、炊烟、灶火；整个院子的成品图
 - [ ] 八、动作、烘焙、网页版：走进去、互动、音乐、单文件 HTML
 
-第八阶段分五步，每步做完给用户看：① 门口样板搬进网页（用户认可）→ ② 整个院子和三间屋，三种视角、手机能走（做好了，对比图和走路视频在 `renders/web/`，用户认可）→ ③ 四档时间 → ④ 动作、互动、音乐 → ⑤ 单文件。
+第八阶段分五步，每步做完给用户看：① 门口样板搬进网页（用户认可）→ ② 整个院子和三间屋，三种视角、手机能走（做好了，对比图和走路视频在 `renders/web/`，用户认可）→ ③ 四档时间（做好了，对比图 `renders/web/07~09`、视频 `一天.mp4`，等用户确认）→ ④ 动作、互动、音乐 → ⑤ 单文件。
 
 ## 网页版怎么做的
 
@@ -77,6 +79,8 @@ node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                      
 - 五个区各自一套大图和光照图：yard、far（远处）、west、east、kitchen；大图 4096，最后一张按需裁小
 - 天光和反弹光烘进光照图，太阳直射网页实时算；法线图第四格是高低 ±2.5 cm，拿它给每块砖算影子；粗糙度那张不能用 basis-lz 压，会串色
 - 网页只画正面：`lowpoly.outward()` 把面翻朝外，两边都看得见的薄片补一层背面，往里错开 0.8 毫米
+- 四档时间：每档一套基础光（`{档}_{区}.webp`，**不含灶火**）+ 三个能开关的层（`layers.json`）；换档只换贴图和 uniform，不重编材质（`main.js` 的 setTime）；雾、星星月亮、炊烟、灯泡都在 `air.js`，网页自己画
+- 各档的亮度在 `main.js` 的 `EV()`：站在哪屋、那屋光有多亮（mean）就给多少曝光
 - 减面日志里带“！”的是走样了，加面数或者拆开
 - `web/public/models/` 不入库，用上面的命令重做
 
@@ -99,10 +103,17 @@ node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                      
 - 走路时各屋各有各的亮度（`expose` 里的 gain）：站在外头往黑屋里看、站在屋里往外看，都往当前亮度上靠一半；厨房太黑太亮，光照再往中间收一收（even）
 - 门环这种小圆件要用 `prop(..., fine={'门环': 260})` 单独减面，不然成了六边形；门上贴的福字要和门板转同一个角度
 - 量“谁挡人”只看包围框会把散开的草梢也算上，改了东西要跑 walk_test，再录一段走路看顺不顺
+- **高画质的浏览器截图不能和烘光同时跑**，内存会爆，烘光被系统杀掉；烘光时只开 `quality=low`
+- 沿用旧光时灯没进过渲染，取太阳方向前要 `view_layer.update()`，不然树影全朝正下方
+- 墙角接缝会漏进天光（夜里、正午屋里一道白），`main.js` 的 `plug()` 在墙芯里塞黑条挡住
+- 去亮噪点不能“比周围中位数亮就删”：黑屋子四成的点是 0，会把仅有的光全删掉，变暗又起花斑；用 `finish.spread` 把多出来的摊给周围，总光量不变
+- 又小又暗的件（厨房门扇）跟着整区一起烘采样不够，全是白星子：`finish.py` 的“门”单独多采样补烘
+- 屋里看不见雾：站在屋里时 3.5 米内不算雾（`mistNear`），不然清晨门窗白成一片
 - 毛发、叶子的贴图缩小级数要限制，不然会混进图集里旁边东西的颜色（头发发红、狗发白）
 
 ## 下次注意
 
+- 第④步重导厨房时顺手修：厨房北墙的笊篱减面过头，木把没了、勺头成六边形（`parts.py` 给它单独加面数）；座钟走现在的时间；里屋灯、电视的光层已经烘好，接上开关就行
 - 成品图在 `renders/family`、`renders/yard`、`renders/inside`（1536 × 1024 左右，72~80 采样，一张 6~10 分钟）；等用户核对。第八阶段烘焙要在用户核对之后做，内容一改就得重烘
 - 屋里的图：北屋用 `--light noon --ev .75`，厨房用 `--light morning --ev .8`；傍晚的光进不了屋
 - **人物位置都不动**（用户定的）：不管清晨还是夜里，每个人始终在各自的位置做各自的动作
