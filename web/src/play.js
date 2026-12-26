@@ -314,7 +314,7 @@ export function makePlay({ app, info, scene, camera, acts, walk, sound, glow, sh
     if (screen.visible && !u.pic.value) u.pic.value = card()
     u.t.value = now % 500; u.s.value = tvOn === null ? 9 : s; u.off.value = off; u.k.value = 1.15 / exposure()
     const i = Math.floor(now * 12.5), h = n => { const q = sin(n * 91.7) * 9341.3; return q - Math.floor(q) }
-    tvK = tvOn !== null ? ease(s, .1, .6) * (.86 + .14 * h(i)) : tvOff !== null ? Math.max(0, 1 - off / .2) : 0
+    tvK = .42 * (tvOn !== null ? ease(s, .1, .6) * (.86 + .14 * h(i)) : tvOff !== null ? Math.max(0, 1 - off / .2) : 0)
     sound.snow(screen.position.clone().add(V(...T.at)), tvOn === null ? 0 : ease(s, .15, .5) * (1 - .72 * ease(s, 2.3, 3.2)))
   }
 
