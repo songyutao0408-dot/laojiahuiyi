@@ -214,6 +214,8 @@ class Yard(Pieces):
     def bake_light(self, light, casters, samples, lamps=(), portals=(), keep=(), only=None):
         """天光、灯（直接+反弹）和太阳的反弹光，两遍加起来；太阳直射留给网页实时算。only=[区]：单独一层能开关的光（灶火、里屋的灯、电视），不要天光和太阳"""
         sc = bpy.context.scene
+        for o in bpy.data.objects if only else ():                                     # 太阳不关掉，正午的树影就混进灶火、灯光里了
+            o.hide_render = o.hide_render or (o.type == 'LIGHT' and o.data.type == 'SUN')
         suns = [] if only else [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
         jobs = [(r, objs, samples[r], '') for r, objs in self.objs.items()]
         door = [o for o in self.objs.get('yard', []) if o.name.startswith('动_厨房门扇')]                # 厨房门扇算在院子里，可是在黑屋子里看的，采样要多得多
