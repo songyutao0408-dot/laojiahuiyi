@@ -12,10 +12,10 @@ const ROUTE = {
   里屋: { from: [-3.4, -6.4], to: [[-2.2, -6.21, 0], [-.4, -6.21, -4], [.2, -5.9, -6]] },
   厨房: { from: [-2.2, .4], to: [[-3.6, -.8, 0], [-5.0, -.75, -14], [-5.2, -.2, -20]] },
   东边: { from: [-1.2, .6], to: [[1.4, .3, 0], [3.75, -2.4, 4], [3.75, -5.2, -6], [4, -6.4, -8]] },
-  动手: { from: [-3.6, 1.9], to: [[-2.35, .55, -6], ['看', -1.5, -.2, -22], ['等', 24], ['按', 'KeyE', 100], [-.6, 1.3, -8], ['看', .35, -.2, -20], ['等', 90],
+  动手: { from: [-3.6, 1.9], to: [[-2.3, .35, -10], [-2.35, -.35, -14], ['看', -1.35, -.25, -20], ['等', 24], ['按', 'KeyE', 100], [-.6, 1.3, -8], ['看', .35, -.2, -20], ['等', 90],
     [1.2, .35, 0], ['看', 1.65, -1.3, 14], ['按', 'KeyE', 24], ['按', 'KeyE', 24], ['按', 'KeyE', 24], [2.05, .15, 0], ['看', 1.85, -.8, -24], ['按', 'KeyE', 96],
-    [2.2, 1.7, -4], [2.35, 2.25, 0], ['看', 3.1, 3.5, -10], ['等', 40], ['按', 'KeyE', 110], [4.3, 2.4, 4], [4.75, 3.45, 6], ['看', 4.3, 3.2, 40], ['点', '打枣', 130]] },
-  屋里: { from: [-2.4, .2], to: [[-3.6, -.8, -6], [-4.75, -.95, -14], ['看', -5.9, -.3, -24], ['等', 40], ['按', 'KeyE', 90], [-3.6, -.8, 0], [-3.41, -1.0, 3], [-3.41, -2.6, 4], [-3.75, -3.4, 2], [-3.75, -5.4, 0], [-3.85, -6.9, 0], ['看', -3.95, -8.0, 4], ['等', 16],
+    [2.2, 1.7, -4], [2.35, 2.25, 0], ['看', 3.1, 3.5, -10], ['等', 40], ['按', 'KeyE', 110], [4.3, 2.4, 4], [4.75, 3.45, 6], ['看', 4.3, 3.2, 26], ['点', '打枣', 34], ['看', 4.3, 3.4, -24], ['等', 60]] },
+  屋里: { from: [-2.4, .2], to: [[-3.6, -.8, -6], [-4.3, -.85, -10], [-5.05, -.95, -14], ['看', -5.9, -.2, -22], ['等', 40], ['按', 'KeyE', 90], [-3.6, -.8, 0], [-3.41, -1.0, 3], [-3.41, -2.6, 4], [-3.75, -3.4, 2], [-3.75, -5.4, 0], [-3.85, -6.9, 0], ['看', -3.95, -8.0, 4], ['等', 16],
     ['按', 'KeyE', 130], ['按', 'KeyE', 24], [-2.3, -6.21, 0], [-1.2, -6.21, -4], ['看', -1.33, -7.3, 4], ['按', 'KeyE', 60]] },
   一天: { from: [-5.2, 6.4], to: [[-4.4, 4.4, 3], 'noon', [-2.6, 1.1, 4], 'dusk', [-2.7, .0, 2], [-3.41, -1.0, 3], 'night', [-3.41, -2.6, 4], [-3.75, -3.4, 2], [-3.75, -5.4, 0], [-3.4, -6.6, -4]] },      // 配 time=dawn；写着档名的地方换时间
 }[route]
@@ -42,10 +42,31 @@ const mute = out.replace(/\.mp4$/, '_无声.mp4'), wav = out.replace(/\.mp4$/, '
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-r', FPS, '-i', '-', '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mute], { stdio: ['pipe', 'inherit', 'inherit'] })
 let mx = w / 2, my = h * .4, f = 0, down = false
 await pg.evaluate(() => { for (let i = 0; i < 3; i++) __app.tick(1 / 20, 1e5 - 200 + i * 50) })
+await pg.addStyleTag({ content: '#views,#times,#more,#acts,#note,#help,#bag{pointer-events:none}' })          // 拖鼠标别拖到按钮上
+await pg.evaluate(() => {                                          // 画面只录得到院子，按钮和“兜里”照着样子画上去
+  const c = document.createElement('canvas'), g = c.getContext('2d')
+  window.__hot = 0
+  window.__film = () => {
+    const d = __app.renderer.domElement, W = c.width = d.width, H = c.height = d.height, k = H / 540
+    g.drawImage(d, 0, 0)
+    g.textBaseline = 'middle'; g.textAlign = 'center'
+    const L = [...document.querySelectorAll('#acts button')].map(b => b.firstChild.textContent), w = L.map(t => (g.font = `600 ${19 * k}px sans-serif`, g.measureText(t).width + 52 * k))
+    let x = W / 2 - (w.reduce((a, b) => a + b, 0) + 12 * k * (L.length - 1)) / 2
+    L.forEach((t, i) => {
+      g.fillStyle = i ? 'rgba(24,18,12,.62)' : __hot > 0 ? 'rgba(255,214,140,1)' : 'rgba(216,162,90,.94)'
+      g.beginPath(); g.roundRect(x, H - 82 * k, w[i], 52 * k, 13 * k); g.fill()
+      g.fillStyle = i ? '#f3e6d2' : '#24180c'; g.fillText(t, x + w[i] / 2, H - 56 * k); x += w[i] + 12 * k
+    })
+    __hot--
+    const bag = document.querySelector('#bag')
+    if (bag.classList.contains('on')) { g.font = `${15 * k}px sans-serif`; const q = g.measureText(bag.textContent).width + 28 * k; g.fillStyle = 'rgba(24,18,12,.62)'; g.beginPath(); g.roundRect(W - q - 14 * k, 14 * k, q, 36 * k, 10 * k); g.fill(); g.fillStyle = '#f3e6d2'; g.fillText(bag.textContent, W - q / 2 - 14 * k, 32 * k) }
+    return c.toDataURL('image/jpeg', .93)
+  }
+})
 await pg.waitForTimeout(900)                                      // 加载页收起来，鼠标才点得到画面
 await pg.mouse.move(mx, my); await pg.mouse.down()
 const shot = async () => {
-  const u = await pg.evaluate(t => { __clock = t / 20; __app.tick(1 / 20, 1e5 + t * 50); return __app.renderer.domElement.toDataURL('image/jpeg', .93) }, f++)
+  const u = await pg.evaluate(t => { __clock = t / 20; __app.tick(1 / 20, 1e5 + t * 50); return __film() }, f++)
   if (!ff.stdin.write(Buffer.from(u.split(',')[1], 'base64'))) await new Promise(r => ff.stdin.once('drain', r))
 }
 const turn = async (want, tilt, most) => {                         // 拖鼠标把头转过去
@@ -82,6 +103,7 @@ for (const to of ROUTE.to) {
     }
     if (to[0] === '按') {
       console.log((f / FPS).toFixed(1) + 's', '按钮：', await pg.evaluate(() => [...document.querySelectorAll('#acts button')].map(b => b.textContent).join(' | ')))
+      await pg.evaluate(() => { __hot = 6 })
       await pg.keyboard.press(to[1])
     }
     if (to[0] === '点') await pg.evaluate(w => [...document.querySelectorAll('#acts button')].find(b => b.textContent.startsWith(w))?.click(), to[1])

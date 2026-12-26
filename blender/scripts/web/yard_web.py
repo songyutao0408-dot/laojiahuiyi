@@ -114,7 +114,7 @@ def layer(name):
     lo, hi = V.min(0), V.max(0)
     l = lamp('电视光', 'AREA', ((lo[0] * .6 + hi[0] * .4), lo[1] - .03, (lo[2] + hi[2]) / 2), 5, (.62, .78, 1.0), 0)
     l.data.shape, l.data.size, l.data.size_y = 'RECTANGLE', .30, .23
-    l.rotation_euler = (np.pi / 2, 0, 0)
+    l.rotation_euler = (-np.pi / 2, 0, 0)                                               # 灯朝自己的 -Z 照，转过来朝南，照进屋里；反了就全照在电视壳上
     return ['west']
 
 

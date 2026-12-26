@@ -219,6 +219,38 @@ function shine() {
   for (const r in R) for (const [i, n] of (LAYERS[r] || []).entries()) R[r].lights.u['layerK' + i].value = glow[n] * (layers[n]?.[r]?.range || 0) * (n === 'fire' && time === 'noon' ? .55 : 1)          // 大晌午，灶火没那么显
 }
 
+// 没有自己光照格子的小件：每个点去找最近的、朝向差不多的邻居，用它那格光
+function small(src, group) {
+  src.updateMatrix()
+  const s = src.geometry, g = new THREE.BufferGeometry(), n = s.attributes.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), V = new Float32Array(n * 2)
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3(), near = []
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(s.attributes.position, i).applyMatrix4(src.matrix).toArray(P, i * 3); box.expandByPoint(v)
+    v.fromBufferAttribute(s.attributes.normal, i).toArray(N, i * 3)
+    V[i * 2] = s.attributes.uv.getX(i); V[i * 2 + 1] = s.attributes.uv.getY(i)
+  }
+  const mid = box.getCenter(new THREE.Vector3()), k = src.name.endsWith('脸') ? .72 : 1          // 钟面：靠边那圈是钟圈的暗影，往中间借
+  box.expandByScalar(.05)
+  for (const o of group.children) {
+    const a = o.geometry.attributes
+    if (!a.uv1 || a.sky || o.isSkinnedMesh) continue
+    for (let i = 0; i < a.position.count; i++) if (box.containsPoint(v.fromBufferAttribute(a.position, i).applyMatrix4(o.matrix))) near.push([v.x, v.y, v.z, a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i), a.uv1.getX(i), a.uv1.getY(i)])
+  }
+  for (let i = 0; i < n; i++) {
+    let best = 1e9
+    for (const q of near) {
+      const d = (q[0] - mid.x - (P[i * 3] - mid.x) * k) ** 2 + (q[1] - mid.y - (P[i * 3 + 1] - mid.y) * k) ** 2 + (q[2] - P[i * 3 + 2]) ** 2 + .004 * (1 - (q[3] * N[i * 3] + q[4] * N[i * 3 + 1] + q[5] * N[i * 3 + 2]))
+      if (d < best) { best = d; U[i * 2] = q[6]; U[i * 2 + 1] = q[7] }
+    }
+  }
+  for (const [k, a, z] of [['position', P, 3], ['normal', N, 3], ['uv', V, 2], ['uv1', U, 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, z))
+  g.setIndex(s.index)
+  const o = new THREE.Mesh(g)
+  o.name = src.name
+  o.castShadow = o.receiveShadow = true
+  return o
+}
+
 async function region(r, say = () => {}) {
   const I = info.regions[r]
   if (!I) return
@@ -271,6 +303,13 @@ async function region(r, say = () => {}) {
   for (const i of I.instances) {
     const src = parts[i.mesh]
     if (!src) continue
+    if (inside && i.kind === '小件') {                               // 座钟的脸和针：光照借贴着它的那块东西的
+      const o = small(src, group)
+      o.material = material(src.material.name)
+      lit(o.material, dress.lmap, L, '', false)
+      group.add(o)
+      continue
+    }
     const cards = i.cut === '镂空', m = (cards ? card : leaf)(material(src.material.name), i.through, i.sway, i.kind === '落叶', i.tint, i.kind === '毛', r === 'far', gain, !inside)
     m.envMapIntensity = light.leaf
     if (/(发|刘海|睫毛)$/.test(i.mesh)) {                             // 细头发丝：半透明叠上去，不然是断断续续的黑线
@@ -540,6 +579,10 @@ function aim(x, z) {
 let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
 const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return time === 'night' && view === 'walk' && !fixed ? .35 : 0          // 夜里在院子里站一会儿，眼睛也会适应一点
+  if (at === 'inner' && glow.lamp) {                              // 里屋灯拉着了：跟夜里点灯的东北屋一样亮
+    const e = Math.log2(.2 / (.067 + light.regions.west.mean)) - .3 - light.exposure
+    return time === 'night' ? Math.max(-4, e * .8) : Math.max(-1, e)
+  }
   const L = light.regions[at === 'inner' ? 'west' : at === 'west' && time === 'night' ? 'east' : at]          // 夜里外屋和东北屋一样的灯，里屋黑着，不能一起平均
   const mean = Math.max(L.mean, Math.sqrt(L.mean * L.range * .012))                       // 太阳直接照进来的屋子，眼睛睁不了那么大
   const e = Math.log2(.2 / mean) - .3 - light.exposure

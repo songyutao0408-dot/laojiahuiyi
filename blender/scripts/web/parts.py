@@ -520,6 +520,12 @@ def west(P):
     for o in pick(q, '表针'):                                                        # 座钟的针单拿出来，网页里走现在的时间
         P.prop('表针时' if o.name == '表针' else '表针分', [o], 40, 32, loose=True)
     P.prop('表针轴', pick(q, '针轴'), 60, 32, loose=True)
+    dial = pick(q, '表盘', '钟圈')                                                    # 走真时间就会有人凑近看：钟面另拍一张清楚的，盖在原来那张上，往外错开 1.2 毫米
+    out = -np.array(dial[0].matrix_world)[:3, 1]
+
+    def lift(V, F, uv, m):
+        V += out / np.linalg.norm(out) * .0012
+    P.prop('座钟脸', dial, 700, 448, loose=True, after=lift)
     bulb(P, '外屋', q)
     q = [o for o in C('西北屋_里屋') if o.type == 'MESH']
     G = units(q, root=('西北屋', '西北屋里屋'), skip=('灯泡', '灯丝', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架', '明线', '瓷夹板', '推拉玻璃', '挂历', '挂历夹条', '挂历钉', '挂绳'), join=[('里炕', '炕脸', '炕沿'), ('被垛', '棉花被', '枕头'), ('拉线', '木台', '拉线开关'), ('灯绳', '灯绳坠'), ('蜡滩',)])

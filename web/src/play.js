@@ -255,7 +255,7 @@ export function makePlay({ app, info, scene, camera, acts, walk, sound, glow, sh
 
   // ---------------------------------------------------------------- 里屋的灯、电视
   const cord = A.灯绳
-  let tug = 0, bright = glow.lamp, tvOn = glow.tv ? -9 : null, tvK = glow.tv
+  let tug = 0, tvOn = glow.tv ? -9 : null, tvK = glow.tv
   function pull() {
     run(.42, u => { tug = ease(u, 0, .35) * (1 - ease(u, .5, 1)) }, () => { tug = 0 })
     run(.14, () => {}, () => { sound.click(cordAt()); glow.lamp = glow.lamp ? 0 : 1; relight() })
