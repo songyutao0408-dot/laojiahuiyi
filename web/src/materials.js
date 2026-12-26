@@ -25,6 +25,8 @@ const adapted = (s, gain) => {
 
 // 炭火多亮：跟着曝光走，怎么适应看着都是红的
 export const fire = { value: 1 }
+// 照进屋里的太阳压掉多少
+export const beamIn = { value: 1 }
 
 // 三维的平滑随机数，跟着东西的真实位置走
 const GRAIN = `
@@ -52,9 +54,9 @@ export function lit(m, light, L, kind = '', outdoors = true) {
   m.lightMapIntensity = 1
   m.envMapIntensity = 1
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u)
+    Object.assign(s.uniforms, u, outdoors ? {} : { beamIn })
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float lightRange, lightPow, evenAt;' + names.map((_, i) => `uniform sampler2D layer${i}; uniform float layerK${i};`).join(' ') + GRAIN)
+      .replace('#include <common>', '#include <common>\nuniform float lightRange, lightPow, evenAt, beamIn;' + names.map((_, i) => `uniform sampler2D layer${i}; uniform float layerK${i};`).join(' ') + GRAIN)
       .replace('#include <map_fragment>', kind === 'far' || kind === 'glow' ? '#include <map_fragment>' : `
         #ifdef USE_MAP
         { // 走近了贴图不够细：粗糙的东西（土、砖、布）掺一点真尺寸的细颗粒，压缩留下的方块也打散
@@ -110,6 +112,7 @@ export function lit(m, light, L, kind = '', outdoors = true) {
                 }
               }
             #endif
+            ${outdoors ? '' : 'dent *= beamIn;'}
             reflectedLight.directDiffuse *= dent;
             reflectedLight.directSpecular *= dent;
           }

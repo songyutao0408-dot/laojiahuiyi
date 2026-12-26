@@ -5,7 +5,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { loadLook, makeOutput } from './look.js'
 import { softShadows } from './shadow.js'
-import { card, fire, glass, haze, leaf, lights, lit, wind } from './materials.js'
+import { beamIn, card, fire, glass, haze, leaf, lights, lit, wind } from './materials.js'
 import { makeBulb, makeSky, makeSmoke, mist } from './air.js'
 import { EYE, makeWalk, whereAt } from './walk.js'
 import { makeInput } from './input.js'
@@ -308,11 +308,11 @@ function putOn(c) {
   const [d, tint] = light.mist, tc = new THREE.Color(...tint)
   mist.density.value = d
   mist.dir.value.copy(to)
-  mist.sun.value.copy(beam).multiply(tc).multiplyScalar(.6)             // 有一半光让房子和树挡了
-  mist.glow.value.copy(air).multiply(tc)
+  mist.sun.value.copy(beam).multiply(tc).multiplyScalar(.45)            // 有一半光让房子和树挡了
+  mist.glow.value.copy(air).multiply(tc).multiplyScalar(.6)
   const m = smoke.material.uniforms
   m.amount.value = light.smoke
-  m.sun.value.copy(beam); m.sky.value.copy(air); m.dir.value.copy(to)
+  m.sun.value.copy(beam).multiplyScalar(.6); m.sky.value.copy(air).multiplyScalar(.7); m.dir.value.copy(to)
   smoke.visible = light.smoke > 0
   bulbs()
 }
@@ -451,7 +451,7 @@ async function start() {
     camera.position.set(...c.slice(0, 3)); camera.lookAt(...c.slice(3))
     const at = whereAt(...c.slice(0, 3))
     out.uniforms.exposure.value = 2 ** (light.exposure + (at === 'yard' ? e : EV(at)))            // 屋里按人眼适应后的亮度
-    fire.value = 2.2 / out.uniforms.exposure.value
+    dazzle()
     dirty = 1
     draw(8)
     renderer.getContext().finish()
@@ -473,9 +473,10 @@ let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
 const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return time === 'night' && view === 'walk' && !fixed ? .35 : 0          // 夜里在院子里站一会儿，眼睛也会适应一点
   const L = light.regions[at === 'inner' ? 'west' : at === 'west' && time === 'night' ? 'east' : at]          // 夜里外屋和东北屋一样的灯，里屋黑着，不能一起平均
-  const e = Math.log2(.2 / L.mean) - .3 - light.exposure
+  const mean = Math.max(L.mean, Math.sqrt(L.mean * L.range * .012))                       // 太阳直接照进来的屋子，眼睛睁不了那么大
+  const e = Math.log2(.2 / mean) - .3 - light.exposure
   if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
-  return Math.max(0, Math.min(7, e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
+  return Math.max(0, Math.min(8, e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
 }
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)
@@ -521,9 +522,15 @@ function expose(dt) {
   const now = ev - light.exposure
   for (const r in R) {                                           // 别的屋子各按各的亮度，往现在的亮度上靠一半
     const own = r === (at === 'inner' ? 'west' : at) ? now : EV(r === 'far' ? 'yard' : r)
-    R[r].gain.value = view === 'walk' && !fixed ? 2 ** ((own - now) * (r === 'yard' || r === 'far' ? .35 : .5)) : 1
+    R[r].gain.value = view === 'walk' && !fixed ? 2 ** ((own - now) * (r === 'yard' || r === 'far' ? .45 : .5)) : 1
   }
-  fire.value = 2.2 / out.uniforms.exposure.value
+  dazzle()
+}
+// 屋里眼睛睁得大，照进来的那块太阳不能白成一片；炭火跟着曝光走
+function dazzle() {
+  const x = out.uniforms.exposure.value
+  fire.value = 2.2 / x
+  beamIn.value = Math.min(1, 4 / (x * sun.intensity * .1))
 }
 
 function draw(s) {
