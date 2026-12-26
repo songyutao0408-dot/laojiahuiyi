@@ -42,6 +42,7 @@ node tools/walk_test.mjs web/public/models/yard.json                            
 node tools/web_views.mjs 图夹                                                     # 三种视角、手机竖屏带界面各截一张，手机真按摇杆走
 node tools/web_walk.mjs 出.mp4 960 540 进门                                     # 录走路视频：进门 / 里屋 / 厨房 / 东边；`一天 time=dawn` 边走边从清晨换到夜里
 node web/single.mjs web/public/models 出.html [高清] && node tools/single_test.mjs 出.html 图夹 [手机]    # 打单文件，再断网双击打开自检。打两份：小的 114 MB（_s 贴图，手机、传微信），高清 240 MB（电脑）；都不入库
+node web/site.mjs web/public/models docs && node tools/site_test.mjs docs 图夹 [手机]    # 打放到网上的那份（docs/，入库，GitHub Pages 从这个分支的 /docs 发布），再自检；docs/ 不走 LFS（Pages 读不了）；每更新一次仓库就大两百来 MB，攒够了改动再打
 # 网址参数：?time=dawn|noon|dusk|night  ?lamp=on  ?tv=on  ?quality=low；截图、录像工具最后一个参数可以带这些
 node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                            # 量线性亮度，和三维软件对数
 ```
@@ -72,7 +73,7 @@ node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                      
 - [x] 七、四档时间、夜里的灯、炊烟、灶火；整个院子的成品图
 - [ ] 八、动作、烘焙、网页版：走进去、互动、音乐、单文件 HTML（五步都做完了，等用户看过 ④⑤）
 
-第八阶段分五步，每步做完给用户看：① 门口样板搬进网页（用户认可）→ ② 整个院子和三间屋，三种视角、手机能走（做好了，对比图和走路视频在 `renders/web/`，用户认可）→ ③ 四档时间（做好了，对比图 `renders/web/07~09`、视频 `一天.mp4`，用户认可）→ ④ 动作、互动、音乐（做好了，视频在 `renders/web/`）→ ⑤ 单文件（做好了）。④⑤ 用户说做完一起看，等用户确认。**放到网上（Pages、Release）之前先问用户。**
+第八阶段分五步，每步做完给用户看：① 门口样板搬进网页（用户认可）→ ② 整个院子和三间屋，三种视角、手机能走（做好了，对比图和走路视频在 `renders/web/`，用户认可）→ ③ 四档时间（做好了，对比图 `renders/web/07~09`、视频 `一天.mp4`，用户认可）→ ④ 动作、互动、音乐（做好了，视频在 `renders/web/`）→ ⑤ 单文件（做好了）。④⑤ 用户说做完一起看，等用户确认。用户已同意放到 GitHub Pages：https://songyutao0408-dot.github.io/laojiahuiyi/ ，Pages 开关这边没权限，要用户在仓库 Settings → Pages 里选分支和 /docs。Release 还没问过。
 
 ## 网页版怎么做的
 

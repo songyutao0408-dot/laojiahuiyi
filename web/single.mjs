@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'vite'
+import { isSky, sky } from './sky.mjs'
 
 const here = import.meta.dirname, [, , models, out, big] = process.argv
 const dir = await mkdtemp(path.join(tmpdir(), 'single-'))
@@ -17,16 +18,6 @@ let html = await readFile(path.join(dir, 'index.html'), 'utf8')
 html = html.replace(/<script type="module"[^>]*><\/script>/, '').replace(/<link rel="(modulepreload|icon)"[^>]*>/g, '')
 await rm(dir, { recursive: true })
 
-// 高动态全景图：每个像素 4 个半精度数，最后一个永远是 1
-const sky = b => {
-  const n = b.length / 8, a = new Uint16Array(b.buffer, b.byteOffset, n * 4), o = new Uint8Array(n * 6)
-  for (let c = 0; c < 3; c++) for (let i = 0, was = 0; i < n; i++) {
-    const v = a[i * 4 + c], d = v - was & 65535
-    if (a[i * 4 + 3] !== 15360) throw new Error('透明不是 1')
-    o[c * n + i] = d & 255; o[(c + 3) * n + i] = d >> 8; was = v
-  }
-  return o
-}
 const files = [], put = async (name, f) => files.push([name, await readFile(f), (await stat(f)).size])
 const all = await readdir(models)
 const rank = f => /^(look|layers|yard)\.|^dusk/.test(f) ? 0 : 1
@@ -39,7 +30,7 @@ const w = createWriteStream(out), box = await readFile(path.join(here, 'box.js')
 w.write(head + `<script>\n${box}</script>\n`)
 let done = 0, size = 0
 for (const [name, b, n] of files) {
-  const hdr = /_(sky|glass|env_\w+)\.bin$/.test(name), plain = /\.(ktx2|webp|mp3)$|^basis/.test(name)          // 解码器要当场拆，不压
+  const hdr = isSky(name), plain = /\.(ktx2|webp|mp3)$|^basis/.test(name)          // 解码器要当场拆，不压
   let how = '', a = b
   if (hdr) { how = 'h'; a = gzipSync(sky(b), { level: 9 }) } else if (!plain) { how = 'z'; a = gzipSync(b, { level: 9 }) }
   const t = a.toString('base64')

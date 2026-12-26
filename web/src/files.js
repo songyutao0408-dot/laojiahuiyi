@@ -1,10 +1,16 @@
 // 文件从哪儿来：网站上按网址取；单文件版（web/single.mjs 打的）全装在页面里，拆出来用
 import bgm from '../../assets/audio/bgm.mp3?url'
+import { unsky, unzip } from './unsky.js'
 
 const base = import.meta.env.BASE_URL, box = window.__box          // 单文件才有
 export const page = (n, low) => `${n}${(box ? !box.has(n + '.ktx2') : low) ? '_s' : ''}.ktx2`          // 大图：手机用小的（_s）；单文件里装的哪套就用哪套
 const fetched = async u => { const r = await fetch(base + 'models/' + u); if (!r.ok) throw new Error('少了文件 ' + u); return r }
-export const raw = u => box ? box.take(u) : fetched(u).then(r => r.arrayBuffer())
+const packed = import.meta.env.VITE_SKY === 'z'                     // 放到网上的那份（web/site.mjs）全景图是压过的
+export const raw = async u => {
+  if (box) return box.take(u)
+  const sky = packed && /_(sky|glass|env_\w+)\.bin$/.test(u), b = await (await fetched(sky ? u + 'z' : u)).arrayBuffer()
+  return sky ? unsky(await unzip(b)) : b
+}
 export const get = u => box ? box.take(u).then(b => JSON.parse(new TextDecoder().decode(b))) : fetched(u).then(r => r.json())
 // 只认网址的（图片、音乐、解码器）：单文件里现做一个临时网址
 const made = {}

@@ -2,3 +2,6 @@
 *.glb filter=lfs diff=lfs merge=lfs -text
 *.exr filter=lfs diff=lfs merge=lfs -text
 *.hdr filter=lfs diff=lfs merge=lfs -text
+
+# 放到网上的那份：GitHub Pages 读不了 LFS，要存原文件
+docs/** -filter -diff -merge -text
