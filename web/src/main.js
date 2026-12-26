@@ -159,7 +159,9 @@ function wear(r, s) {
   me.time = s.t
   me.lmap = s.lmap
   if (s.env) { me.envRT = pmrem.fromEquirectangular(s.env); s.env.dispose() }
-  me.env = r === 'far' ? R.yard.env : me.envRT.texture
+  if (r === 'far' && time === 'night') me.envRT = pmrem.fromEquirectangular(sky.material.uniforms.pano.value)          // 院外照不到屋里的灯，只有天
+  else if (r === 'far') me.envRT = null
+  me.env = me.envRT ? me.envRT.texture : R.yard.env
   me.mean = L.mean
   u.lightRange.value = L.range
   u.lightPow.value = L.pow
@@ -469,8 +471,8 @@ function aim(x, z) {
 // ------------------------------------------------------------ 每一帧
 let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
 const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
-  if (at === 'yard') return 0
-  const L = light.regions[at === 'inner' ? 'west' : at]
+  if (at === 'yard') return time === 'night' && view === 'walk' && !fixed ? .35 : 0          // 夜里在院子里站一会儿，眼睛也会适应一点
+  const L = light.regions[at === 'inner' ? 'west' : at === 'west' && time === 'night' ? 'east' : at]          // 夜里外屋和东北屋一样的灯，里屋黑着，不能一起平均
   const e = Math.log2(.2 / L.mean) - .3 - light.exposure
   if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
   return Math.max(0, Math.min(7, e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
