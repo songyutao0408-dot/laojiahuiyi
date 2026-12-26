@@ -2,7 +2,7 @@
 import bgm from '../../assets/audio/bgm.mp3?url'
 
 const base = import.meta.env.BASE_URL, box = window.__box          // 单文件才有
-export const single = !!box
+export const page = (n, low) => `${n}${(box ? !box.has(n + '.ktx2') : low) ? '_s' : ''}.ktx2`          // 大图：手机用小的（_s）；单文件里装的哪套就用哪套
 const fetched = async u => { const r = await fetch(base + 'models/' + u); if (!r.ok) throw new Error('少了文件 ' + u); return r }
 export const raw = u => box ? box.take(u) : fetched(u).then(r => r.arrayBuffer())
 export const get = u => box ? box.take(u).then(b => JSON.parse(new TextDecoder().decode(b))) : fetched(u).then(r => r.json())

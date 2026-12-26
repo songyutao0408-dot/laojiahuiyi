@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { loadLook, makeOutput } from './look.js'
-import { decoder, get, image, raw, redirect, single } from './files.js'
+import { decoder, get, image, raw, redirect, page } from './files.js'
 import { softShadows } from './shadow.js'
 import { beamIn, card, fire, glass, haze, leaf, lights, lit, wind } from './materials.js'
 import { makeBulb, makeSky, makeSmoke, mist } from './air.js'
@@ -267,7 +267,7 @@ async function region(r, say = () => {}) {
   ])
   const max = Math.min(low ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), maps = {}
   await Promise.all(I.pages.flatMap(p => ['color', 'normal', 'orm'].map(async k => {
-    const x = tick(await unpack(await raw(`${p}_${k}${low || single ? '_s' : ''}.ktx2`)))
+    const x = tick(await unpack(await raw(page(`${p}_${k}`, low))))
     x.colorSpace = k === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace
     x.anisotropy = max
     ;(maps[p] ||= {})[k] = x

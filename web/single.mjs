@@ -1,5 +1,5 @@
-// 打单文件版：程序、模型、贴图、光、解码器、音乐全装进一个 HTML，双击就能打开。贴图用手机那套（_s），免得太大
-// node web/single.mjs 模型夹 输出.html
+// 打单文件版：程序、模型、贴图、光、解码器、音乐全装进一个 HTML，双击就能打开。
+// node web/single.mjs 模型夹 输出.html [高清]          高清：贴图用原大的，给电脑看（约 240 MB）；不写就用手机那套（_s，约 114 MB）
 import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +7,7 @@ import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'vite'
 
-const here = import.meta.dirname, [, , models, out] = process.argv
+const here = import.meta.dirname, [, , models, out, big] = process.argv
 const dir = await mkdtemp(path.join(tmpdir(), 'single-'))
 await build({ root: here, configFile: false, base: './', publicDir: false, logLevel: 'warn', build: { target: 'es2022', outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 4000 } })
 const js = (await readdir(path.join(dir, 'assets'))).filter(f => /^index.*\.js$/.test(f))
@@ -30,7 +30,7 @@ const sky = b => {
 const files = [], put = async (name, f) => files.push([name, await readFile(f), (await stat(f)).size])
 const all = await readdir(models)
 const rank = f => /^(look|layers|yard)\.|^dusk/.test(f) ? 0 : 1
-for (const f of all.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))) if (!f.endsWith('.ktx2') || f.endsWith('_s.ktx2')) await put(f, path.join(models, f))
+for (const f of all.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))) if (!f.endsWith('.ktx2') || f.endsWith('_s.ktx2') === (big !== '高清')) await put(f, path.join(models, f))
 for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) await put(f, path.join(here, 'public/basis', f))
 await put('bgm.mp3', path.join(here, '../assets/audio/bgm.mp3'))
 

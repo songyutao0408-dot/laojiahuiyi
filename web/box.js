@@ -24,5 +24,5 @@ window.__box = (() => {
     const b = await unzip(a)
     return (how === 'h' ? sky(b) : b).buffer
   }
-  return { now, take }
+  return { now, take, has: n => !!document.querySelector(`script[data-f="${n}"]`) }
 })()
