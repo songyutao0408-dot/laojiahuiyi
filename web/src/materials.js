@@ -48,22 +48,30 @@ export function lights(names, even) {
 export const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
 black.needsUpdate = true
 
-export function lit(m, light, L, kind = '', outdoors = true) {
+// 水桶里的波纹（play.js 每帧改）：圆心、水面高、半径，多大，走到哪儿了
+export const pool = { at: { value: new THREE.Vector4(0, -9, 0, 0) }, amp: { value: 0 }, t: { value: 0 } }
+
+export function lit(m, light, L, kind = '', outdoors = true, boned = '') {
   const { u, names, even } = L
   m.lightMap = light
   m.lightMapIntensity = 1
   m.envMapIntensity = 1
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, outdoors ? {} : { beamIn })
+    if (boned) {                                                    // 会动的：细颗粒跟着原来的位置走，不然一动花纹就在身上爬
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = (modelMatrix * vec4(position, 1.)).xyz;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;')
+    }
+    if (boned === '井') Object.assign(s.uniforms, { pool: pool.at, poolK: pool.amp, poolT: pool.t })
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float lightRange, lightPow, evenAt, beamIn;' + names.map((_, i) => `uniform sampler2D layer${i}; uniform float layerK${i};`).join(' ') + GRAIN)
+      .replace('#include <common>', '#include <common>\nuniform float lightRange, lightPow, evenAt, beamIn;' + (boned === '井' ? 'uniform vec4 pool; uniform float poolK, poolT;' : '') + names.map((_, i) => `uniform sampler2D layer${i}; uniform float layerK${i};`).join(' ') + GRAIN)
       .replace('#include <map_fragment>', kind === 'far' || kind === 'glow' ? '#include <map_fragment>' : `
         #ifdef USE_MAP
         { // 走近了贴图不够细：粗糙的东西（土、砖、布）掺一点真尺寸的细颗粒，压缩留下的方块也打散
           vec2 size = vec2(textureSize(map, 0));
           float step1 = length(fwidth(vMapUv * size));                        // 一个像素跨几格
           float dull = smoothstep(.72, .88, texture2D(roughnessMap, vRoughnessMapUv).g);
-          vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
+          vec3 at = ${boned ? 'vRest' : 'cameraPosition - vViewPosition * mat3(viewMatrix)'};
           float px = length(fwidth(at)), n = 0.;
           float big = (1. - smoothstep(.25, 1.1, step1)) * dull;
           float soft = (1. - smoothstep(1., 2.6, step1)) * dull;
@@ -82,7 +90,15 @@ export function lit(m, light, L, kind = '', outdoors = true) {
           diffuseColor.rgb *= 1. + n * big * .34;
         }
         #endif`)
-      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv )', 'vNormalMapUv + jigN )'))
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv )', 'vNormalMapUv + jigN )') + (boned !== '井' ? '' : `
+        { // 水面一圈圈往外走的波纹
+          vec3 w = cameraPosition - vViewPosition * mat3(viewMatrix);
+          vec2 d = w.xz - pool.xz; float r = length(d);
+          if (poolK > .002 && r < pool.w && abs(w.y - pool.y) < .02) {
+            float s = cos(r * 175. - poolT * 19.) * .8 + cos(r * 260. - poolT * 23. + d.x * 40.) * .5 + sin(d.x * 150. + poolT * 13.) * sin(d.y * 170. - poolT * 15.) * .7;
+            normal = normalize(normal - (viewMatrix * vec4(d.x / max(r, .004), 0., d.y / max(r, .004), 0.)).xyz * s * .34 * poolK * (1. - .5 * r / pool.w));
+          }
+        }`))
       .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replaceAll('vRoughnessMapUv )', 'vRoughnessMapUv + jig )'))
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.specularColor *= mix(1., .35, smoothstep(.55, .85, texelRoughness.g) * (1. - metalnessFactor))${kind === 'cut' ? ' * .4' : ''}; material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);      // 土、砖、布这些粗东西几乎不反光`)
@@ -139,7 +155,7 @@ export function lit(m, light, L, kind = '', outdoors = true) {
         outgoingLight = totalDiffuse + totalSpecular + pow(diffuseColor.rgb, vec3(1.5)) * vec3(1.5, .42, .07) * fire / gain;            // 炭火自己发亮
         #include <opaque_fragment>`)
   }
-  m.customProgramCacheKey = () => ['lit', kind, names.length, even, outdoors].join()
+  m.customProgramCacheKey = () => ['lit', kind, names.length, even, outdoors, boned].join()
   return m
 }
 
@@ -165,6 +181,7 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, gai
       .replace('#include <begin_vertex>', `
         vec3 transformed = vec3(position);
         vSky = sky;
+        vTint = 0.;
         #ifdef USE_INSTANCING
           vec3 at = instanceMatrix[3].xyz;
           vTint = fract(sin(dot(at, vec3(12.9898, 78.233, 37.719))) * 43758.5453);

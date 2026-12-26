@@ -9,6 +9,9 @@ import { beamIn, card, fire, glass, haze, leaf, lights, lit, wind } from './mate
 import { makeBulb, makeSky, makeSmoke, mist } from './air.js'
 import { EYE, makeWalk, whereAt } from './walk.js'
 import { makeInput } from './input.js'
+import { makeActs } from './act.js'
+import { makePlay } from './play.js'
+import { makeSound } from './sound.js'
 
 const q = new URLSearchParams(location.search)
 const base = import.meta.env.BASE_URL + 'models/'
@@ -123,6 +126,42 @@ function stroll(dt) {
   camera.rotation.set(pitch, yaw, 0, 'YXZ')
 }
 
+// ------------------------------------------------------------ 声音、按钮
+const quiet = q.get('music') === 'off' || q.has('hold') || q.has('cam')
+const sound = makeSound(at => {
+  const d = new THREE.Vector3().copy(at).sub(camera.position), r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+  return { far: d.length(), side: d.length() > .01 ? d.normalize().dot(r) : 0 }
+})
+const note = $('#note')
+sound.music.onchange = v => { note.classList.toggle('off', !v); note.setAttribute('aria-pressed', v); note.title = v ? '关掉音乐' : '打开音乐' }
+if (quiet) sound.music.on = false
+sound.music.onchange(sound.music.on)
+note.addEventListener('click', () => { sound.music.started = true; sound.music.set(!sound.music.on) })
+let shown = ''
+const ui = {
+  show(list) {                                                     // 底下的大按钮：站在哪儿能做什么
+    const k = list.map(o => o.id + o.name).join()
+    if (k === shown) return
+    shown = k
+    const box = $('#acts'), key = document.body.classList.contains('touch') ? '' : '<kbd>E</kbd>'
+    box.replaceChildren(...list.map((o, i) => {
+      const b = document.createElement('button')
+      b.innerHTML = o.name + (i ? '' : key)
+      b.dataset.id = o.id
+      b.addEventListener('pointerdown', e => { e.preventDefault(); play.go(o.id) })
+      b.addEventListener('click', e => { if (!e.detail) play.go(o.id) })          // 键盘选中按回车
+      return b
+    }))
+  },
+  bag(b) {
+    const s = Object.entries(b).filter(e => e[1]).map(e => `${e[0]} ${e[1]}`).join('　')
+    $('#bag').textContent = '兜里：' + s
+    $('#bag').classList.toggle('on', !!s)
+  },
+}
+addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && app.ready) play?.first() })
+let acts, play
+
 const app = window.__app = { THREE, scene, camera, controls: orbit, renderer, input, setView, ready: false, low }
 
 // ------------------------------------------------------------ 加载
@@ -133,6 +172,7 @@ const TIMES = ['dawn', 'noon', 'dusk', 'night']
 let time = TIMES.includes(q.get('time')) ? q.get('time') : 'dusk'
 const LAYERS = { kitchen: ['fire'], west: ['lamp', 'tv'], yard: ['lamp', 'fire'] }       // 能开关的光照得到哪几个区
 const glow = { fire: 1, lamp: +(q.get('lamp') === 'on'), tv: +(q.get('tv') === 'on') }
+const TAP = { x: 0, y: 0, t: 0, n: 0 }
 const R = {}                                                      // 每个区域：范围、环境反光、曝光
 let info, light, layers, look, ktx, sun, out, pmrem, sky, smoke
 const names = { yard: '院子', far: '院外', west: '西北屋', east: '东北屋', kitchen: '厨房' }
@@ -211,19 +251,21 @@ async function region(r, say = () => {}) {
     if (cut === '纱') { s.transparent = true; s.depthWrite = false; s.side = THREE.DoubleSide }
     return s
   }
-  const parts = {}
+  const parts = {}, rig = n => acts.A[n] || acts.A[n.replace(/\d{3}$/, '')]
   gltf.scene.traverse(o => { if (o.isMesh) parts[o.name] = o })
-  for (const o of Object.values(parts)) {
+  for (let o of Object.values(parts)) {
     if (o.name.startsWith('叶_')) continue
+    const who = o.geometry.attributes._bone && rig(o.name.slice(2))
     const cut = kind(o.material.name)[1]
     o.material = material(o.material.name)
-    lit(o.material, dress.lmap, L, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', !inside)
+    lit(o.material, dress.lmap, L, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', !inside, who ? who.kind === '井' ? '井' : '动' : '')
     o.material.shadowSide = THREE.DoubleSide
     o.castShadow = cut !== '纱' && r !== 'far' || o.name.startsWith('far')
     o.receiveShadow = true
     o.updateMatrix()
     o.matrixAutoUpdate = false
     if (cut === '纱') o.renderOrder = 6
+    if (who) o = acts.bind(o, o.name.slice(2))
     group.add(o)
   }
   for (const i of I.instances) {
@@ -233,6 +275,15 @@ async function region(r, say = () => {}) {
     m.envMapIntensity = light.leaf
     if (/(发|刘海|睫毛)$/.test(i.mesh)) {                             // 细头发丝：半透明叠上去，不然是断断续续的黑线
       Object.assign(m, { transparent: true, alphaToCoverage: false, depthWrite: false, defines: { ...m.defines, FINE: '' } })
+    }
+    if (i.actor) {                                                  // 人和动物身上的头发、毛：跟着骨头走
+      const n = src.geometry.attributes.position.count
+      src.geometry.setAttribute('sky', new THREE.BufferAttribute(new Float32Array(n).fill(new Float32Array(bin, i.offset + 64, 1)[0]), 1))
+      src.material = m
+      src.castShadow = i.kind !== '毛'
+      src.receiveShadow = true
+      group.add(acts.bind(src, i.actor))
+      continue
     }
     const count = low && i.count > 400 ? Math.ceil(i.count * .6) : i.count
     const geo = src.geometry.clone()
@@ -255,6 +306,7 @@ async function region(r, say = () => {}) {
   wear(r, dress)
   shine()
   scene.add(group)
+  play.added(group)
   if (inside || r === 'yard') panes(r)
   dirty = 3
 }
@@ -435,6 +487,10 @@ async function start() {
   putOn(first)
 
   walk = makeWalk(info.walk, { house: [-7.5, 7.5, -9, -4], kitchen: [-7.5, -4.5, -2, 3] })
+  acts = makeActs(info, scene, walk)
+  play = makePlay({ app, info, scene, camera, acts, walk, sound, glow, shine, ui, time: () => time, exposure: () => out.uniforms.exposure.value,
+    relight: () => { bulbs(); shine(); dirty = 3 } })
+  if (glow.lamp) bulbs()
   const share = { yard: 0, far: 0 }
   const say = () => { bar.style.width = (100 * (share.yard * .92 + share.far * .08)) + '%' }
   await region('yard', x => { share.yard = x; say() })
@@ -449,7 +505,7 @@ async function start() {
     camera.position.set(...fixed.slice(0, 3))
     camera.lookAt(...fixed.slice(3))
   }
-  Object.assign(app, { sun, out, rt, info, walk, setTime, regions: R, whereAt, look: (a, b) => { yaw = a; pitch = b } })
+  Object.assign(app, { sun, out, rt, info, walk, acts, play, sound, glow, setTime, regions: R, whereAt, look: (a, b) => { yaw = a; pitch = b } })
   Object.defineProperties(app, { yaw: { get: () => yaw }, pitch: { get: () => pitch }, view: { get: () => view }, light: { get: () => light }, time: { get: () => time } })
   const rest = (async () => { for (const r of ['kitchen', 'west', 'east']) await region(r); $('#more').classList.remove('on'); app.all = true })()
   if (fixed || q.get('wait')) await rest
@@ -502,13 +558,39 @@ function frame() {
   }
 }
 
+// 加载完了：先试着放音乐；浏览器不让自己出声，就等人点一下“进入院子”
+async function enter() {
+  const go = () => load.classList.add('off'), b = $('#enter'), M = sound.music
+  if (!M.on) return go()
+  M.started = true
+  const p = M.play().then(() => 'ok', () => 'no'), r = await Promise.race([p, new Promise(y => setTimeout(y, 1500, 'slow'))])          // slow：音乐还没下完，人先进来
+  if (r !== 'no') {
+    go()
+    if (r === 'slow' && await p === 'no') addEventListener('pointerup', () => { if (M.on) M.play().catch(() => {}) }, { once: true })
+    return
+  }
+  $('#bar').style.display = 'none'
+  b.hidden = false
+  b.focus()
+  b.addEventListener('click', () => { M.play().catch(() => {}); go(); b.blur() }, { once: true })
+}
+
+// 点一下画面（没拖动）：点中跟前的东西就动手
+cv.addEventListener('pointerdown', e => { TAP.n++; Object.assign(TAP, { x: e.clientX, y: e.clientY, t: performance.now() }) })
+addEventListener('pointerup', e => {
+  TAP.n = Math.max(0, TAP.n - 1)
+  if (e.target === cv && Math.hypot(e.clientX - TAP.x, e.clientY - TAP.y) < 12 && performance.now() - TAP.t < 450) play?.tap(e.clientX, e.clientY)
+})
+
 const face = new THREE.Vector3()
 function tick(dt, t) {
   if (!fixed) view === 'walk' ? stroll(dt) : orbit.update()
   swing(dt)
   expose(dt)
+  acts.update(dt, t / 1000, view === 'walk' && !fixed ? walk.pos : null)
+  play.update(dt, t / 1000)
   draw(t / 1000)
-  if (++n === 2) { load.classList.add('off'); app.ready = true }
+  if (++n === 2) { app.ready = true; enter() }
   if (tip && t > tip) { tip = 0; $('#help').classList.remove('on') }
   camera.getWorldDirection(face)
   $('#compass i').style.transform = `rotate(${view === 'top' ? 0 : -Math.atan2(face.x, -face.z)}rad)`
@@ -532,6 +614,7 @@ function expose(dt) {
   ev = ev === null || fixed ? want : ev + (want - ev) * (1 - Math.exp(-dt * 3))
   out.uniforms.exposure.value = 2 ** ev
   const now = ev - light.exposure
+  app.ev = now
   for (const r in R) {                                           // 别的屋子各按各的亮度，往现在的亮度上靠一半
     const own = r === (at === 'inner' ? 'west' : at) ? now : EV(r === 'far' ? 'yard' : r)
     R[r].gain.value = view === 'walk' && !fixed ? 2 ** ((own - now) * (r === 'yard' || r === 'far' ? .45 : .5)) : 1

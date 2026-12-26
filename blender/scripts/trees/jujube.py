@@ -143,7 +143,24 @@ def build():
         P, F, U = tube([p, (p + q) / 2 + [0, 0, .012], q], .0008, 4, False)
         obj('枣柄', mesh('枣柄', P, F), twig, col)
         place('枣', ju[rng.integers(5)], col, q - [0, 0, .014], orient(rng.normal(0, .25, 3) + [0, 1, 0]), rng.uniform(.85, 1.2), skin)
+    pole(root, col)
     swing(root, br, d, SW)
+
+
+POLE = ((.40, .30, .02), (.17, .13, 2.62))                                     # 竹竿靠在哪：脚、梢（离树根）
+
+
+def pole(root, col):
+    """打枣的竹竿：两米六，靠在树干东北边"""
+    a, b = np.array(POLE[0]), np.array(POLE[1])
+    n = 220
+    t = np.linspace(0, 1, n)
+    L = np.linalg.norm(b - a)
+    P = a + (b - a) * t[:, None] + np.outer(np.sin(t * np.pi) * .018, [.6, -.8, 0])
+    node = np.min([np.abs(t * L - (.10 + .245 * i)) for i in range(11)], 0)                # 一节一节的
+    r = np.interp(t, [0, 1], [.0155, .0085]) * (1 + .13 * np.exp(-(node / .006) ** 2))
+    V, F, U = tube(P, r, 12)
+    obj('竹竿', mesh('竹竿', V, F, U), lib.wood('打枣竹竿', lib.lin(188, 160, 100), lib.lin(120, 92, 54), .8, .42, gloss=.2), col, tuple(root))
 
 
 def rope(path, r=.0075, col=None, mat=None, strands=3, pitch=.032):

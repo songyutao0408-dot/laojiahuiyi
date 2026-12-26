@@ -143,7 +143,7 @@ class Pieces:
         print(f'  拍 {name} {m["color"].shape[1]}×{m["color"].shape[0]} {time.time() - t:.0f}s', flush=True)
 
     @cached
-    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.02, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False, after=None, feather=False, fine=()):
+    def prop(self, name, objs, tris=None, size=None, remesh=None, out=.012, dist=.05, ao=.02, low=None, keep_uv=False, samples=4, texel=.002, most=1024, kind='', thin=False, after=None, feather=False, fine=(), loose=False):
         t = time.time()
         objs = list(objs)
         lo = low() if low else lowpoly.reduce(name + '_低', objs, tris, remesh, thin=thin, fine=fine)
@@ -156,9 +156,9 @@ class Pieces:
         V, F, uv = self.read(lo)
         if after:
             after(V, F, uv, m)
-        if feather:                                                                    # 羽毛这么碎的，光照图一格比一片还大；改按太阳和天光直接算
+        if feather or loose:                                                           # loose：拿得起来、会动的小件（竹竿、表针）；羽毛这么碎的，光照图一格比一片还大；改按太阳和天光直接算
             m['color'][..., 3], m['normal'][..., 3] = 1, .5
-            self.inst.append(dict(tint=[[1] * 3] * 2, name=name, kind='羽毛', cut='', V=V, F=F, uv=uv, N=normals(V, F), M=np.eye(4, dtype='float32')[None], through=.3, sway=0))
+            self.inst.append(dict(tint=[[1] * 3] * 2, name=name, kind='羽毛' if feather else '小件', cut='', V=V, F=F, uv=uv, N=normals(V, F), M=np.eye(4, dtype='float32')[None], through=.3 if feather else 0, sway=0))
             self.maps.append((name, m))
         else:
             self.add(name, V, F, uv, m, cut=kind)

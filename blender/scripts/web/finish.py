@@ -149,8 +149,7 @@ class Yard(Pieces):
         print(f'  光照图 {region} {size}²，每米 {d:.0f} 个点，用到第 {used} 行', flush=True)
 
     def merge(self, sizes, moving=()):
-        """moving：会动的（门扇），各自单独一个物体"""
-        """按区域、大图合成几个物体，展开光照 UV"""
+        """按区域、大图合成几个物体，展开光照 UV。moving：门扇，各自单独一个物体；装了骨头的（rig.py）一个人一组"""
         self.objs, self.sizes = {}, sizes
         for r in sizes:
             if not any(p['region'] == r for p in self.list):
@@ -160,7 +159,7 @@ class Yard(Pieces):
             G = {}
             for p in self.list:
                 if p['region'] == r:
-                    G.setdefault((p['page'], p['cut'] or '', '动_' + p['name'] if p['name'] in moving else ''), []).append(p)
+                    G.setdefault((p['page'], p['cut'] or '', '动_' + p['actor'] if 'actor' in p else '动_' + p['name'] if p['name'] in moving else ''), []).append(p)
             for (pg, cut, own), L in sorted(G.items()):
                 n = np.cumsum([0] + [len(p['V']) for p in L])
                 V, N = (np.concatenate([p[k] for p in L]) for k in 'VN')
@@ -168,7 +167,7 @@ class Yard(Pieces):
                 uv, uv2 = (np.concatenate([p[k] for p in L]) for k in ('uv', 'uv2'))
                 me = bpy.data.meshes.new(own or f'{self.pages[pg]}{cut}')
                 me.vertices.add(len(V))
-                me.vertices.foreach_set('co', V.ravel().astype('float32'))
+                me.vertices.foreach_set('co', np.concatenate([p.get('show', p['V']) for p in L]).ravel().astype('float32'))      # show：只挪样子，光照图还按原来的算
                 me.loops.add(F.size)
                 me.loops.foreach_set('vertex_index', F.ravel().astype('int32'))
                 me.polygons.add(len(F))
@@ -178,10 +177,18 @@ class Yard(Pieces):
                 me.update(calc_edges=True)
                 me.shade_smooth()
                 me.normals_split_custom_set(N[F.ravel()].tolist())
+                if 'actor' in L[0]:
+                    self.boned(me, *(np.concatenate([p[k] for p in L]) for k in ('bone', 'weight')))
                 o = bpy.data.objects.new(me.name, me)
                 o.data.materials.append(self.material(pg, cut))
                 bpy.context.scene.collection.objects.link(o)
                 self.objs[r].append(o)
+
+    @staticmethod
+    def boned(me, bone, weight):
+        """跟哪几根骨头走、各几成：存成两组点属性，网页里当 skinIndex / skinWeight 用"""
+        for k, a in (('_BONE', bone / 255), ('_WEIGHT', weight)):
+            me.attributes.new(k, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', a.astype('float32').ravel())
 
     def everything(self):
         return [o for L in self.objs.values() for o in L]
@@ -348,7 +355,7 @@ class Yard(Pieces):
                 p['sky'] = np.ones(len(p['M']), 'float32')
                 continue
             c = np.einsum('nij,j->ni', p['M'][:, :3, :3], p['V'].mean(0)) + p['M'][:, :3, 3]
-            if p['kind'] in ('毛', '羽毛'):                                                       # 毛发是一整件，从上头那一圈看
+            if p['kind'] in ('毛', '羽毛', '小件'):                                                       # 毛发是一整件，从上头那一圈看
                 c = np.quantile(p['V'], .9, axis=0)[None] * [0, 0, 1] + np.median(p['V'], 0)[None] * [1, 1, 0]
             s = np.linalg.norm(p['M'][:, :3, 0], axis=1) * np.ptp(p['V'], axis=0).max()
             p['sky'] = np.array([see(q, min(w * .6, .12)) for q, w in zip(c, s)], 'float32')
@@ -404,6 +411,8 @@ class Yard(Pieces):
                     me.shade_smooth()
                     if p['cut']:
                         me.normals_split_custom_set(np.asarray(p['N'])[p['F'].ravel()].tolist())
+                    if 'actor' in p:
+                        self.boned(me, p['bone'], p['weight'])
                     o = bpy.data.objects.new('叶_' + p['name'], me)
                     me.materials.append(self.material(p['page'], p['cut']))
                     bpy.context.scene.collection.objects.link(o)
@@ -411,14 +420,14 @@ class Yard(Pieces):
                     M = (C @ p['M'] @ C.T).transpose(0, 2, 1).astype('<f4')               # 按列排，three.js 直接能用
                     f.write(M.tobytes())
                     f.write(p['sky'].astype('<f4').tobytes())
-                    meta.append(dict(mesh=o.name, kind=p['kind'], cut=p['cut'], count=len(M), offset=off, through=p['through'], sway=p['sway'], tint=p.get('tint', [[1] * 3] * 2)))
+                    meta.append(dict(mesh=o.name, kind=p['kind'], cut=p['cut'], count=len(M), offset=off, through=p['through'], sway=p['sway'], tint=p.get('tint', [[1] * 3] * 2)) | ({'actor': p['actor']} if 'actor' in p else {}))
                     off += M.nbytes + p['sky'].nbytes
             bpy.ops.object.select_all(action='DESELECT')
             for o in objs + extra:
                 o.hide_render = False
                 o.select_set(True)
             bpy.ops.export_scene.gltf(filepath=str(folder / f'{r}.glb'), use_selection=True, export_format='GLB', export_yup=True, export_image_format='NONE',
-                                      export_tangents=False, export_animations=False, export_lights=False, export_cameras=False, export_apply=False)
+                                      export_tangents=False, export_animations=False, export_attributes=True, export_lights=False, export_cameras=False, export_apply=False)
             pages = [q for q in self.pages if q.rstrip('0123456789') == r]
             info[r] = dict(pages=pages, instances=meta)
             for o in extra:
@@ -506,7 +515,7 @@ class Yard(Pieces):
         if on[c[:, 1], c[:, 0]].mean() < .85:
             print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
         if r == 'kitchen':                                                         # 一两个特别亮的噪点，去噪去不掉，会留下白星子：摊给周围一圈，总的光不能少
-            self.spread(a, on & ~hid)
+            self.share_out(a, on & ~hid)
         a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
         self.soft(r, a, hid)
         self.stuck(r, a, hid)
@@ -515,7 +524,7 @@ class Yard(Pieces):
         return a, on
 
     @staticmethod
-    def spread(a, on, w=7, k=6):
+    def share_out(a, on, w=7, k=6):
         """比周围一圈（15 格见方）平均还亮 k 倍的，多出来的匀给这一圈"""
         def box(q):
             for ax in (0, 1):

@@ -29,7 +29,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 from core.util import LAYOUT  # noqa: E402
 from ground import yard_ground  # noqa: E402
 from lighting import dusk, times  # noqa: E402
-from web import parts  # noqa: E402
+from web import parts, rig  # noqa: E402
 from web.finish import Yard, to_web  # noqa: E402
 
 H, K = LAYOUT['NORTH_HOUSE'], LAYOUT['KITCHEN']
@@ -60,6 +60,8 @@ door = next((p for p in P.list if p['name'] == '厨房门扇'), None)
 if door:
     c = door['V'].mean(0)
     moving.append(hinge('厨房门扇', K['rect']['x1'], -kd['z'], [-1, 0]))
+spots = {k: v for j in J.values() for k, v in j.get('spots', {}).items()}
+rigs = rig.build(P, spots) if '大黄' in spots else []
 P.merge(sizes, [m['name'] for m in moving])
 cast = P.leaves_in()
 lamps = []
@@ -159,6 +161,14 @@ def house_walls():
 
 out = pathlib.Path(a.out)
 out.mkdir(parents=True, exist_ok=True)
+stage = {}                                                                              # 座钟的针绕哪儿转、朝哪；电视的屏幕在哪；灶膛的火在哪
+if '钟面' in spots:
+    m = np.array(spots['钟面'])
+    stage['clock'] = dict(at=to_web(m[:3, 3]), out=to_web(-m[:3, 1]), up=to_web(m[:3, 2]), was=[17, 6])
+if '电视' in spots:
+    m = np.array(spots['电视'])
+    stage['tv'] = dict(at=to_web(m @ [-.062, 0, .365 / 2 + .014, 1]), out=to_web(-m[:3, 1]), right=to_web(m[:3, 0]), size=[.305, .245], bulge=[.016, .018], knob=to_web(m @ [.178, 0, .28, 1]))
+stage['fire'] = [to_web(l['at']) for l in {l['name']: l for j in J.values() for l in j['lights'] if l['name'].startswith('灶')}.values()]
 panes = []
 for j in J.values():
     for b in j['glass']:
@@ -179,7 +189,7 @@ boxes.append([k_['x0'] + K['wall'], k_['x1'] - K['wall'], k_['z0'] + K['wall'], 
 if a.light_only:
     info = json.loads((out / 'yard.json').read_text()) | dict(bulbs=where, chimney=chimney, rooms=boxes)
 else:                                                                    # 形状、贴图没动，只烘光的时候不用再导出
-    info = dict(regions=P.export(out), glass=[{k: v for k, v in p.items() if k not in 'cn'} for p in panes], walk=walk, moving=moving, bulbs=where, chimney=chimney, rooms=boxes)
+    info = dict(regions=P.export(out), glass=[{k: v for k, v in p.items() if k not in 'cn'} for p in panes], walk=walk, moving=moving, bulbs=where, chimney=chimney, rooms=boxes, rigs=[r.out() for r in rigs], stage=stage)
 (out / 'yard.json').write_text(json.dumps(info, ensure_ascii=False))
 rooms = dict(west=(-3.4, 6.2, 1.9), east=(4.2, 6.2, 1.9), kitchen=(-5.5, .0, 1.5))
 q = 2 if a.quick else 1

@@ -291,6 +291,7 @@ def jujube(P):
     P.solid = False
     greens.cards(P, '枣叶', pick(q, '枣叶'), [pick(q, '枣吊')], view='面', nu=1, nv=3, size=224, sway=1)
     P.leaves('枣', pick(q, '枣'), 44, 96, through=0, sway=.8)
+    P.prop('竹竿', pick(q, '竹竿'), 700, 512, loose=True)
     s = C('秋千')
     P.prop('绳圈', pick(s, '绳圈'), 1600, 384, remesh=.0028, out=.006, dist=.02)
     P.prop('秋千绳', [o for o in s if o.type == 'MESH' and base(o) in ('秋千绳', '兜绳', '绳结')], 7000, 800, remesh=.0028, out=.006, dist=.02)      # 三股拧的先融成一根，不然减面会断成一截截
@@ -459,12 +460,13 @@ def hearth(P):
     P.prop('炭', pick(q, '炭'), 2000, 512, out=.004, dist=.02, kind='亮')
     P.prop('灶里的柴', pick(q, '灶里的柴'), 500, 384, out=.004, dist=.02)
     P.prop('屋里烟囱', pick(q, '屋里烟囱'), 700, 640)
-    done = ('厨房n', '厨房s', '厨房w', '厨房e', '砖', '灰缝', '厨房土地', '灶前的灰', '厨房顶', '檩条', '洞侧', '洞顶', '窗台', '灶台正面', '灶台南面', '灶面', '灶膛', '大铁锅', '锅里的水', '炭', '灶里的柴', '屋里烟囱', '火苗', '灯泡', '灯丝')
+    done = ('厨房n', '厨房s', '厨房w', '厨房e', '砖', '灰缝', '厨房土地', '灶前的灰', '厨房顶', '檩条', '洞侧', '洞顶', '窗台', '灶台正面', '灶台南面', '灶面', '灶膛', '大铁锅', '锅里的水', '炭', '灶里的柴', '屋里烟囱', '火苗', '灯泡', '灯丝', '笊篱头')
     pots = [o for o in q if base(o) in ('锅耳', '盖口布', '扎口绳', '碗边', '粗瓷碗', '盆底', '洋瓷盆')]
-    G = units([o for o in q if o not in pots], root=('厨房里头', '北墙挂的'), skip=done, join=[('铝锅', '铝锅盖', '锅盖钮'), ('柴', '地上的柴', '树枝'), ('挂筛', '圆筛子', '筛子绳'), ('辣椒串', '辣椒', '辣椒把', '辣椒绳'), ('电灯', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架'), ('筐', '荆条筐', '玉米棒子', '苞叶'), ('架子', '木架子')])
+    G = units([o for o in q if o not in pots], root=('厨房里头', '北墙挂的'), skip=done, join=[('铝锅', '铝锅盖', '锅盖钮'), ('柴', '地上的柴', '树枝'), ('挂筛', '圆筛子', '筛子绳'), ('辣椒串', '辣椒', '辣椒把', '辣椒绳'), ('电灯', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架'), ('筐', '荆条筐', '玉米棒子', '苞叶'), ('架子', '木架子'), ('笊篱', '笊篱圈', '笊篱把', '笊篱钉')])
+    greens.gauze(P, '笊篱网', pick(q, '笊篱头'), S, UP, texel=.0007, step=.02)
     P.solid0 = False
     s = dict(solid=True)
-    every(P, '厨', G, opt={'筐': dict(tris=6000, size=900, **s), '蜂窝煤': dict(tris=3600, size=900, **s), '架子': s, '风箱': dict(tris=2600, size=900, **s), '咸菜缸': dict(tris=1500, **s), '面粉袋': dict(tris=1500, **s), '小板凳': s, '辣椒串': dict(tris=2400, size=512), '柴': dict(tris=1400), '挂筛': dict(tris=4200, size=900)})
+    every(P, '厨', G, opt={'筐': dict(tris=6000, size=900, **s), '蜂窝煤': dict(tris=3600, size=900, **s), '架子': s, '风箱': dict(tris=2600, size=900, **s), '咸菜缸': dict(tris=1500, **s), '面粉袋': dict(tris=1500, **s), '小板凳': s, '辣椒串': dict(tris=2400, size=512), '柴': dict(tris=1400), '挂筛': dict(tris=4200, size=900), '笊篱': dict(tris=460, size=320, out=.004, dist=.015)})
     near = lambda x, y: [o for o in pots if np.hypot(*(np.mean([np.array(o.matrix_world) @ np.r_[np.array(c), 1] for c in o.bound_box], 0)[:2] - (x, y))) < .3]
     P.prop('锅耳', [o for o in pots if base(o) == '锅耳'], 300, 200)
     P.prop('洋瓷盆', pick(q, '洋瓷盆', '盆底'), 1400, 512)
@@ -511,10 +513,13 @@ def west(P):
         greens.gauze(P, f'蚊帐帘{i}', [o], (0, 1, 0), (0, 0, 1), texel=.004, step=.035)
     P.solid0 = False
     s = dict(solid=True)
-    G = units(q, root=('西北屋',), skip=('蚊帐顶', '蚊帐西', '荷叶边', '蚊帐帘', '灯泡', '灯丝', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架'), join=[
+    G = units(q, root=('西北屋',), skip=('蚊帐顶', '蚊帐西', '荷叶边', '蚊帐帘', '灯泡', '灯丝', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架', '表针', '表蒙子', '针轴'), join=[
         ('炕', '炕板', '炕横木', '炕里头', '炕沿'), ('被垛', '棉花被'), ('蚊帐架', '蚊帐竿', '蚊帐横竿', '蚊帐绑带', '铜钩', '滚边'), ('茶叶筒', '茶叶筒盖'), ('门帘', '门帘竿', '钉子钩')])
     every(P, '外', G, opt={'炕': dict(tris=1600, size=1200, solid=True), '炕席': dict(tris=60, size=900), '被垛': dict(tris=2600, size=1024), '枕头': dict(tris=900, size=512), '条几': dict(tris=1500, size=1024, **s), '柜桌': dict(size=1024, **s),
                                '椅子': s, '电视': dict(tris=3400, size=900), '圆桌': dict(tris=1500, size=1024, **s), '脸盆架': dict(tris=4000, size=900, **s), '缝纫机': dict(tris=7000, size=1400, **s), '茶盘': dict(tris=2600, size=512), '暖水壶': dict(tris=1500, size=512), '门帘': dict(tris=1600, size=900)})
+    for o in pick(q, '表针'):                                                        # 座钟的针单拿出来，网页里走现在的时间
+        P.prop('表针时' if o.name == '表针' else '表针分', [o], 40, 32, loose=True)
+    P.prop('表针轴', pick(q, '针轴'), 60, 32, loose=True)
     bulb(P, '外屋', q)
     q = [o for o in C('西北屋_里屋') if o.type == 'MESH']
     G = units(q, root=('西北屋', '西北屋里屋'), skip=('灯泡', '灯丝', '花线', '挂线盒', '灯头', '灯泡铜头', '灯丝架', '明线', '瓷夹板', '推拉玻璃', '挂历', '挂历夹条', '挂历钉', '挂绳'), join=[('里炕', '炕脸', '炕沿'), ('被垛', '棉花被', '枕头'), ('拉线', '木台', '拉线开关'), ('灯绳', '灯绳坠'), ('蜡滩',)])

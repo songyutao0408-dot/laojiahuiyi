@@ -433,7 +433,7 @@ def ladle(col, f, x, z):
             G.add(P * [1, -1, 1], F)
     a = np.linspace(0, 2 * np.pi, 70)
     P, F, U = tube(np.stack([R_ * np.cos(a), a * 0, R_ * np.sin(a)], -1), .0034, 8, False)
-    G.add(P, F)
+    put('笊篱圈', mesh('笊篱圈', P, F), m, col, g, (0, 0, -.36))
     put('笊篱头', G.mesh('笊篱头'), m, col, g, (0, 0, -.36))
     rod('笊篱把', (0, .002, -.285), (0, .006, .02), .0085, wd, col, g, 14)
     rod('笊篱钉', (0, .05, .008), (0, -.02, .012), .003, m, col, g, 8)

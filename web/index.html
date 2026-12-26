@@ -28,24 +28,42 @@ canvas{display:block;touch-action:none;outline:none}
 #compass i{position:absolute;inset:0;font-style:normal}
 #compass b{position:absolute;left:0;right:0;top:3px;text-align:center;font-size:13px;font-weight:600}
 #compass i:after{content:"";position:absolute;left:50%;top:21px;margin-left:-4px;border:4px solid transparent;border-top:0;border-bottom:13px solid #d8a25a}
-#help{text-wrap:balance;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 18px;font-size:15px;line-height:1.6;text-align:center;opacity:0;transition:opacity .6s;pointer-events:none;width:max-content;max-width:min(80vw,460px)}
+#help{text-wrap:balance;left:50%;bottom:calc(106px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 18px;font-size:15px;line-height:1.6;text-align:center;opacity:0;transition:opacity .6s;pointer-events:none;width:max-content;max-width:min(80vw,460px)}
 #help.on{opacity:1}
-#more{left:calc(14px + env(safe-area-inset-left));top:calc(126px + env(safe-area-inset-top));padding:5px 11px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none}
+#more{left:calc(14px + env(safe-area-inset-left));top:calc(74px + env(safe-area-inset-top));padding:5px 11px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none}
 #more.on{opacity:.85}
 #stick{display:none;left:calc(26px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;touch-action:none}
 #stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(243,230,210,.75)}
 .touch[data-view=walk] #stick{display:block}
 .touch #help{bottom:calc(168px + env(safe-area-inset-bottom))}
+#note{top:calc(14px + env(safe-area-inset-top));left:calc(72px + env(safe-area-inset-left));width:48px;height:48px;border-radius:50%;border:0;color:#f3e6d2;font:inherit;font-size:21px;cursor:pointer;padding:0}
+#note.off{color:rgba(243,230,210,.45)}
+#note.off:after{content:"";position:absolute;left:10px;right:10px;top:23px;height:2px;background:currentColor;transform:rotate(-45deg)}
+#note:focus-visible,#enter:focus-visible,#acts button:focus-visible{outline:2px solid #ffe0a8;outline-offset:2px}
+#acts{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:12px;z-index:2}
+#acts button{border:0;border-radius:14px;background:rgba(216,162,90,.94);color:#24180c;font:inherit;font-size:19px;font-weight:600;min-height:58px;padding:0 26px;cursor:pointer;white-space:nowrap;touch-action:manipulation;box-shadow:0 2px 14px rgba(0,0,0,.35)}
+#acts button+button{background:rgba(24,18,12,.62);color:#f3e6d2}
+#acts button:active{filter:brightness(1.12)}
+#acts kbd{font:inherit;font-size:13px;font-weight:500;margin-left:10px;padding:2px 7px;border-radius:5px;background:rgba(36,24,12,.18)}
+.touch #acts{left:auto;right:calc(20px + env(safe-area-inset-right));bottom:calc(46px + env(safe-area-inset-bottom));transform:none;flex-direction:column-reverse;align-items:stretch}
+body:not([data-view=walk]) #acts{display:none}
+#bag{right:calc(14px + env(safe-area-inset-right));top:calc(126px + env(safe-area-inset-top));padding:8px 14px;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none}
+#bag.on{opacity:1}
+#enter{border:0;border-radius:14px;background:#d8a25a;color:#24180c;font:inherit;font-size:20px;font-weight:600;min-height:58px;padding:0 34px;cursor:pointer}
+#enter[hidden]{display:none}
 </style>
 </head>
 <body>
 <div id="compass" class="box" aria-label="指北针"><i><b>北</b></i></div>
+<button id="note" class="box" aria-label="背景音乐">♪</button>
 <div id="views" class="box"><button data-v="top">俯视</button><button data-v="orbit">环绕</button><button data-v="walk">走进去</button></div>
 <div id="times" class="box"><button data-t="dawn">清晨</button><button data-t="noon">正午</button><button data-t="dusk">傍晚</button><button data-t="night">夜里</button></div>
 <div id="more" class="box">屋里还在加载</div>
 <div id="help" class="box"></div>
+<div id="bag" class="box"></div>
+<div id="acts"></div>
 <div id="stick" class="box"><i></i></div>
-<div id="load"><h1>老家院子</h1><div id="bar"><i></i></div><div id="err"></div></div>
+<div id="load"><h1>老家院子</h1><div id="bar"><i></i></div><button id="enter" hidden>进入院子 ♪</button><div id="err"></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

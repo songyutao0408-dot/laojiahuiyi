@@ -38,8 +38,9 @@ wires = [o for o in bpy.data.objects if o.type == 'MESH' and parts.base(o) == '�
 lamps = [[float(v) for v in o.matrix_world @ (sum((__import__('mathutils').Vector(b) for b in o.bound_box), __import__('mathutils').Vector()) / 8)] for o in wires]
 pivots = [[o.name, *[float(v) for v in o.matrix_world.translation]] for o in bpy.data.objects if o.type == 'EMPTY' and parts.base(o).endswith('门轴')]
 glass = [[[float(v) for v in o.matrix_world @ __import__('mathutils').Vector(b)] for b in o.bound_box] for o in bpy.data.objects if o.type == 'MESH' and parts.base(o) in ('玻璃', '推拉玻璃')]
+spots = {o.name: [list(map(float, r)) for r in o.matrix_world] for o in bpy.data.objects if o.type == 'EMPTY'}      # 各样东西自己的坐标架，配骨头、找转轴用
 flat.stow()
 getattr(parts, a.part)(P)
 (P.tmp / 'parts').mkdir(exist_ok=True)
-(P.tmp / 'parts' / f'{a.part}.json').write_text(json.dumps(dict(names=P.names, lights=lights, lamps=lamps, glass=glass, pivots=pivots), ensure_ascii=False))
+(P.tmp / 'parts' / f'{a.part}.json').write_text(json.dumps(dict(names=P.names, lights=lights, lamps=lamps, glass=glass, pivots=pivots, spots=spots), ensure_ascii=False))
 print(f'拍完 {a.part} {time.time() - t0:.0f}s，{len(P.names)} 件', flush=True)
