@@ -3,8 +3,8 @@ import * as THREE from 'three'
 
 const N = 48, LO = -10.0, HI = 6.5
 
-export async function loadLook(url) {
-  const raw = new Uint8Array(await (await fetch(url)).arrayBuffer())
+export function loadLook(buf) {
+  const raw = new Uint8Array(buf)
   const d = new Uint8Array(N * N * N * 4)
   for (let i = 0; i < N * N * N; i++) { d[i * 4] = raw[i * 3]; d[i * 4 + 1] = raw[i * 3 + 1]; d[i * 4 + 2] = raw[i * 3 + 2]; d[i * 4 + 3] = 255 }
   const t = new THREE.Data3DTexture(d, N, N, N)

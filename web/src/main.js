@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { loadLook, makeOutput } from './look.js'
+import { decoder, get, image, raw, redirect, single } from './files.js'
 import { softShadows } from './shadow.js'
 import { beamIn, card, fire, glass, haze, leaf, lights, lit, wind } from './materials.js'
 import { makeBulb, makeSky, makeSmoke, mist } from './air.js'
@@ -14,7 +15,6 @@ import { makePlay } from './play.js'
 import { makeSound } from './sound.js'
 
 const q = new URLSearchParams(location.search)
-const base = import.meta.env.BASE_URL + 'models/'
 const $ = s => document.querySelector(s)
 const bar = $('#bar i'), load = $('#load')
 const touch = matchMedia('(pointer: coarse)').matches
@@ -165,9 +165,7 @@ let acts, play
 const app = window.__app = { THREE, scene, camera, controls: orbit, renderer, input, setView, ready: false, low }
 
 // ------------------------------------------------------------ 加载
-const man = new THREE.LoadingManager()
-const get = u => fetch(base + u).then(r => { if (!r.ok) throw new Error('少了文件 ' + u); return r.json() })
-const raw = u => fetch(base + u).then(r => { if (!r.ok) throw new Error('少了文件 ' + u); return r.arrayBuffer() })
+const man = new THREE.LoadingManager().setURLModifier(redirect)
 const TIMES = ['dawn', 'noon', 'dusk', 'night']
 let time = TIMES.includes(q.get('time')) ? q.get('time') : 'dusk'
 const LAYERS = { kitchen: ['fire'], west: ['lamp', 'tv'], yard: ['lamp', 'fire'] }       // 能开关的光照得到哪几个区
@@ -191,7 +189,7 @@ async function skin(t, r, L) {
   const [lmap, env] = await Promise.all([lightmap(`${t}_${r}`), r === 'far' ? null : raw(`${t}_env_${r}.bin`)])
   return { t, lmap, env: env && pano(env, L.env) }
 }
-const lightmap = async f => Object.assign(await new THREE.TextureLoader(man).loadAsync(`${base}${f}.webp`), { colorSpace: THREE.NoColorSpace, flipY: false, channel: 1, generateMipmaps: false, minFilter: THREE.LinearFilter })
+const lightmap = async f => Object.assign(await image(f + '.webp', u => new THREE.TextureLoader(man).loadAsync(u)), { colorSpace: THREE.NoColorSpace, flipY: false, channel: 1, generateMipmaps: false, minFilter: THREE.LinearFilter })
 
 // 换上：只换贴图和几个数，材质不用重编
 function wear(r, s) {
@@ -251,6 +249,7 @@ function small(src, group) {
   return o
 }
 
+const unpack = b => new Promise((ok, no) => ktx.parse(b, ok, no))
 async function region(r, say = () => {}) {
   const I = info.regions[r]
   if (!I) return
@@ -261,13 +260,13 @@ async function region(r, say = () => {}) {
   const own = LAYERS[r] || []
   let [dress, gltf, bin, tex] = await Promise.all([
     skin(time, r, light).then(tick),
-    new GLTFLoader(man).setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}${r}.glb`).then(tick),
+    raw(r + '.glb').then(b => new GLTFLoader(man).setMeshoptDecoder(MeshoptDecoder).parseAsync(b, '')).then(tick),
     raw(r + '.bin').then(tick),
     Promise.all(own.map(n => layers[n]?.[r] ? lightmap(`${n}_${r}`) : null)),
   ])
   const max = Math.min(low ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), maps = {}
   await Promise.all(I.pages.flatMap(p => ['color', 'normal', 'orm'].map(async k => {
-    const x = tick(await ktx.loadAsync(`${base}${p}_${k}${low ? '_s' : ''}.ktx2`))
+    const x = tick(await unpack(await raw(`${p}_${k}${low || single ? '_s' : ''}.ktx2`)))
     x.colorSpace = k === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace
     x.anisotropy = max
     ;(maps[p] ||= {})[k] = x
@@ -505,11 +504,11 @@ let dirty = 3
 const RAD = 14.5                                                 // 影子图罩多大
 async function start() {
   resize()
-  const [first, ...more] = await Promise.all([common(time), loadLook(base + 'look.bin'), get('yard.json'), get('layers.json')])
+  const [first, ...more] = await Promise.all([common(time), raw('look.bin').then(loadLook), get('yard.json'), get('layers.json')])
   ;[look, info, layers] = more
   out = quad.material = makeOutput(look)
   pmrem = new THREE.PMREMGenerator(renderer)
-  ktx = new KTX2Loader(man).setTranscoderPath(import.meta.env.BASE_URL + 'basis/').detectSupport(renderer)
+  ktx = new KTX2Loader(man).setTranscoderPath(decoder).detectSupport(renderer)
   plug()
   sky = makeSky(null)
   smoke = makeSmoke(info.chimney, low)
@@ -584,7 +583,7 @@ const EV = at => {                                               // 屋里亮多
     return time === 'night' ? Math.max(-4, e * .8) : Math.max(-1, e)
   }
   const L = light.regions[at === 'inner' ? 'west' : at === 'west' && time === 'night' ? 'east' : at]          // 夜里外屋和东北屋一样的灯，里屋黑着，不能一起平均
-  const mean = Math.max(L.mean, Math.sqrt(L.mean * L.range * .012))                       // 太阳直接照进来的屋子，眼睛睁不了那么大
+  const mean = Math.max(L.mean, Math.sqrt(L.mean * L.range * .012)) + (at === 'west' && time !== 'night' ? glow.lamp * .0018 + glow.tv * .0012 : 0)                       // 太阳直接照进来的屋子，眼睛睁不了那么大
   const e = Math.log2(.2 / mean) - .3 - light.exposure
   if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
   return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.6 }[time], e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)

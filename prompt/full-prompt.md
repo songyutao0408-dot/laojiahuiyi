@@ -402,7 +402,7 @@ Blender 建模 + 材质 + 骨骼动画 ──→ yard.blend（总场景，最好
 - **`prompt/plan.svg`**：俯视平面图，由脚本从 `layout.py` 自动生成，不要手改（`python tools/gen_plan.py`，第 1 步写）
 - **部署**（网页版做出来以后）：
   - 用 GitHub Actions 自动部署到 GitHub Pages（`vite.config` 里的 base 设成仓库名路径）。仓库是私有的话，Pages 要付费账号才能开，到时候先问我
-  - 用 vite-plugin-singlefile 另打一个能双击打开的单文件 HTML（模型、贴图、解码器、音乐全部内联，模型用低档那套，免得文件太大）：放到网站的 `/qinghuida1988.html`，同时更新名为 `latest` 的 Release 附件，方便发给家人
+  - 用 `web/single.mjs` 另打一个能双击打开的单文件 HTML（模型、贴图、解码器、音乐全部装在里头，贴图用低档那套，免得文件太大，约 114 MB）：放到网站的 `/qinghuida1988.html`，同时更新名为 `latest` 的 Release 附件，方便发给家人
   - `assets/characters/` 里父亲的照片不要打包进网页
 - **页面网址参数**（自检和调试用）：
   - 视角、时间、画质：`?view=top|orbit|walk`、`&time=dawn|noon|dusk|night`、`&quality=low|high`

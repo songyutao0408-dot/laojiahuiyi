@@ -41,6 +41,7 @@ node web/pack.mjs web/public/models yard,far,west,east,kitchen                  
 node tools/walk_test.mjs web/public/models/yard.json                            # 走路自检：每间屋都进得去、不穿墙
 node tools/web_views.mjs 图夹                                                     # 三种视角、手机竖屏带界面各截一张，手机真按摇杆走
 node tools/web_walk.mjs 出.mp4 960 540 进门                                     # 录走路视频：进门 / 里屋 / 厨房 / 东边；`一天 time=dawn` 边走边从清晨换到夜里
+node web/single.mjs web/public/models 出.html && node tools/single_test.mjs 出.html 图夹 [手机]    # 打单文件（贴图用 _s 那套，约 114 MB，不入库），再断网双击打开自检
 # 网址参数：?time=dawn|noon|dusk|night  ?lamp=on  ?tv=on  ?quality=low；截图、录像工具最后一个参数可以带这些
 node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                            # 量线性亮度，和三维软件对数
 ```
@@ -71,7 +72,7 @@ node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                      
 - [x] 七、四档时间、夜里的灯、炊烟、灶火；整个院子的成品图
 - [ ] 八、动作、烘焙、网页版：走进去、互动、音乐、单文件 HTML
 
-第八阶段分五步，每步做完给用户看：① 门口样板搬进网页（用户认可）→ ② 整个院子和三间屋，三种视角、手机能走（做好了，对比图和走路视频在 `renders/web/`，用户认可）→ ③ 四档时间（做好了，对比图 `renders/web/07~09`、视频 `一天.mp4`，用户认可）→ ④ 动作、互动、音乐（做好了，视频在 `renders/web/`，等用户确认）→ ⑤ 单文件。
+第八阶段分五步，每步做完给用户看：① 门口样板搬进网页（用户认可）→ ② 整个院子和三间屋，三种视角、手机能走（做好了，对比图和走路视频在 `renders/web/`，用户认可）→ ③ 四档时间（做好了，对比图 `renders/web/07~09`、视频 `一天.mp4`，用户认可）→ ④ 动作、互动、音乐（做好了，视频在 `renders/web/`）→ ⑤ 单文件（做好了）。④⑤ 用户说做完一起看，等用户确认。**放到网上（Pages、Release）之前先问用户。**
 
 ## 网页版怎么做的
 
@@ -81,6 +82,7 @@ node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                      
 - 网页只画正面：`lowpoly.outward()` 把面翻朝外，两边都看得见的薄片补一层背面，往里错开 0.8 毫米
 - 四档时间：每档一套基础光（`{档}_{区}.webp`，**不含灶火**）+ 三个能开关的层（`layers.json`）；换档只换贴图和 uniform，不重编材质（`main.js` 的 setTime）；雾、星星月亮、炊烟、灯泡都在 `air.js`，网页自己画
 - 会动的（人、动物、压水井、风箱、门帘、灯绳）：`web/rig.py` 配骨头，每点最多跟 4 根，存成点属性 `_BONE/_WEIGHT` 随 glb 走；网页 `act.js` 换成 SkinnedMesh，动作和手的 IK 都在网页里算，不用动画片段。骨头静止时没有转角、用世界坐标
+- 取文件只走 `files.js`：网站按网址取，单文件从页面里拆（`web/box.js`，由 `web/single.mjs` 塞进去）；新加的文件别自己 fetch，不然单文件里会缺
 - 点了才动的在 `play.js`（`things` 一条就是一件能做的事：在哪儿、多近、做什么）；声音在 `sound.js`，音效现场合成，背景音乐是文件
 - 会动的件上颗粒要用静止时的位置（`lit` 的 boned），不然花纹在身上爬
 - 看动作：`node tools/web_acts.mjs 图夹 机位.json quality=low` 连拍拼条；`node tools/web_walk.mjs 出.mp4 960 540 动手`（或 `屋里`）模拟按键走一圈，声音一起录；`node tools/play_test.mjs [手机]` 八样互动挨个真按一遍，改了互动必跑

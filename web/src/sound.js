@@ -1,5 +1,5 @@
 // 声音：背景音乐放文件；压水、拉灯、电视沙沙这些小声音现场合成
-import bgm from '../../assets/audio/bgm.mp3?url'
+import { music } from './files.js'
 
 export function makeSound(where) {
   let ac, out, noise
@@ -91,7 +91,7 @@ export function makeSound(where) {
   const read = () => { try { return localStorage.getItem(KEY) } catch { return null } }
   const m = { el: null, on: read() !== '关' }
   function make() {
-    m.el = new Audio(bgm)
+    m.el = new Audio(music())
     m.el.loop = true; m.el.preload = 'auto'; m.el.volume = .55
   }
   m.play = async () => { m.el || make(); wake(); await m.el.play() }
