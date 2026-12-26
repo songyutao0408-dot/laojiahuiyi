@@ -540,6 +540,8 @@ function expose(dt) {
 }
 // 屋里眼睛睁得大，照进来的那块太阳不能白成一片；炭火跟着曝光走
 function dazzle() {
+  const c = camera.position
+  mist.near.value = whereAt(c.x, c.y, c.z) === 'yard' ? 0 : 3.5
   const x = out.uniforms.exposure.value
   fire.value = 2.2 / x
   beamIn.value = Math.min(1, 4 / (x * sun.intensity * .1))

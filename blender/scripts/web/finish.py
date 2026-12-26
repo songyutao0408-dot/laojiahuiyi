@@ -208,12 +208,16 @@ class Yard(Pieces):
         """天光、灯（直接+反弹）和太阳的反弹光，两遍加起来；太阳直射留给网页实时算。only=[区]：单独一层能开关的光（灶火、里屋的灯、电视），不要天光和太阳"""
         sc = bpy.context.scene
         suns = [] if only else [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
-        for r, objs in self.objs.items():
+        jobs = [(r, objs, samples[r], '') for r, objs in self.objs.items()]
+        door = [o for o in self.objs.get('yard', []) if o.name.startswith('动_厨房门扇')]                # 厨房门扇算在院子里，可是在黑屋子里看的，采样要多得多
+        jobs += [('yard', door, 768 if samples['yard'] > 10 else 32, '门')] * bool(door)
+        for r, objs, n_, part in jobs:
             if only and r not in only:
                 continue
-            done = self.tmp / f'{light}_{r}_light.txt'
+            inside = part or r in ('west', 'east', 'kitchen')
+            done = self.tmp / f'{light}_{r}{part}_light.txt'
             geo = hashlib.md5(b''.join(np.asarray(p[k], 'float32').tobytes() for p in self.list if p['region'] == r for k in ('V', 'uv2')) + f'{self.sizes}'.encode()).hexdigest()      # 只看这个区自己变没变
-            mark = f'{geo} {samples[r]}' + ' 火另烘' * (r in ('kitchen', 'yard'))
+            mark = f'{geo} {n_}' + ' 火另烘' * (r in ('kitchen', 'yard'))
             old = next((f for f in self.tmp.glob(f'*_{r}_light.txt') if f.read_text().split(' ')[0] == geo and (self.tmp / f.name.replace('_light.txt', '_near.npy')).exists()), None)      # 形状没变，“压在底下”不用再量
             old = old and np.load(self.tmp / old.name.replace('_light.txt', '_near.npy'))
             if done.exists() and r in keep:
@@ -222,10 +226,10 @@ class Yard(Pieces):
                 print(f'  {r} 的光没变，用上回的', flush=True)
                 continue
             size, t = self.sizes[r], time.time()
-            flat.engine(samples[r], 5 if r in ('west', 'east', 'kitchen') else 4)
+            flat.engine(n_, 5 if inside else 4)
             sc.cycles.sample_clamp_indirect, sc.cycles.sample_clamp_direct = 4, 0
             b = sc.render.bake
-            b.use_selected_to_active, b.margin, b.margin_type, b.use_pass_color, b.use_clear = False, 3, 'EXTEND', False, False
+            b.use_selected_to_active, b.margin, b.margin_type, b.use_pass_color, b.use_clear = False, 1 if part else 3, 'EXTEND', False, False
             im = bpy.data.images.new('光', size, size, alpha=True, float_buffer=True)
             im.colorspace_settings.name = 'Non-Color'
             tm = []
@@ -245,7 +249,7 @@ class Yard(Pieces):
                 o.data.uv_layers.active = o.data.uv_layers['Lightmap']
             bg = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND')
             sky = bg.inputs[1].default_value
-            doors = list(portals) if r in ('west', 'east', 'kitchen') else []
+            doors = list(portals) if inside else []
             tot = 0
             with flat.only(self.everything() + list(casters) + suns + list(lamps) + doors):
                 bpy.ops.object.select_all(action='DESELECT')
@@ -286,10 +290,17 @@ class Yard(Pieces):
             bpy.data.images.remove(im)
             for o in objs:
                 o.data.uv_layers.active = o.data.uv_layers['UVMap']
-            np.save(self.tmp / f'{light}_{r}_light.npy', tot.astype('float32'))
-            np.save(self.tmp / f'{light}_{r}_near.npy', near.astype('float16'))
+            f = self.tmp / f'{light}_{r}_light.npy'
+            if part:                                                                   # 只补这一件，别的不动
+                a, m = np.load(f), tot[..., 3] > .5
+                a[m] = tot[m]
+                np.save(f, a)
+            else:
+                np.save(f, tot.astype('float32'))
+                np.save(self.tmp / f'{light}_{r}_near.npy', near.astype('float16'))
+                (self.tmp / f'{light}_{r}门_light.txt').unlink(missing_ok=True)
             done.write_text(mark)
-            print(f'  {light} {r} 烘光 {time.time() - t:.0f}s', flush=True)
+            print(f'  {light} {r}{part} 烘光 {time.time() - t:.0f}s', flush=True)
 
     # ------------------------------------------------------------ 导出
     def tree(self):
@@ -494,19 +505,17 @@ class Yard(Pieces):
         c = np.clip((c * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
         if on[c[:, 1], c[:, 0]].mean() < .85:
             print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
+        if r == 'kitchen':                                                         # 一两个特别亮的噪点，去噪去不掉，会留下白星子
+            for _ in range(2):
+                l = np.where(on, a[..., :3].max(-1), np.nan)
+                q = np.nanmedian(np.stack([np.roll(l, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)]), axis=0)
+                hot = on & (l > 3 * q + 1e-6)
+                a[hot, :3] *= (q / np.maximum(l, 1e-12))[hot][:, None]
         a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
         self.soft(r, a, hid)
         self.stuck(r, a, hid)
         if r == 'kitchen' and light in ('dawn', 'noon', 'dusk'):                   # 黑屋子里漏进来的一点点亮，按屋里的曝光看就是一块块白斑
             self.press(a, .0038)
-        if r == 'yard' and light in ('dawn', 'noon', 'dusk'):                      # 厨房的门开着，门板是在屋里看的
-            for p in self.list:
-                if p['name'] == '厨房门扇':
-                    c = np.clip((p['uv2'].reshape(-1, 2) * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
-                    m = np.zeros(a.shape[:2], bool)
-                    for x, y in c.reshape(-1, 3, 2).transpose(0, 2, 1):
-                        m[max(y.min() - 1, 0):y.max() + 2, max(x.min() - 1, 0):x.max() + 2] = True
-                    a[m] = self.press(a[m], .0038)
         return a, on
 
     @staticmethod
@@ -544,6 +553,7 @@ class Yard(Pieces):
         folder = pathlib.Path(folder)
         sc = bpy.context.scene
         s = next(o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN')
+        bpy.context.view_layer.update()                                                # 沿用旧光时没烘过，太阳的方向还没算
         d = s.matrix_world.to_3x3() @ __import__('mathutils').Vector((0, 0, -1))
         out = dict(exposure=sc.view_settings.exposure, leaf=leaf, regions={}, sun=dict(dir=to_web(d), color=list(s.data.color), energy=s.data.energy, angle=float(np.degrees(s.data.angle))), **(more or {}))
         for r in self.objs:

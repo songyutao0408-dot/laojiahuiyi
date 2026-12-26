@@ -2,16 +2,16 @@
 import * as THREE from 'three'
 
 // 清晨贴着地的薄雾：越高越稀（和 Blender 里一个式子），顺着视线把一路上的雾加起来
-export const mist = { density: { value: 0 }, glow: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(0, 1, 0) }, time: { value: 0 } }
+export const mist = { density: { value: 0 }, glow: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(0, 1, 0) }, time: { value: 0 }, near: { value: 0 } }
 export const MIST = `
-uniform float mistD, mistT; uniform vec3 mistGlow, mistSun, mistDir;
+uniform float mistD, mistT, mistNear; uniform vec3 mistGlow, mistSun, mistDir;
 float mistN(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
   #define MH(o) fract(sin(dot(i + o, vec2(127.1, 311.7))) * 43758.5453)
   return mix(mix(MH(vec2(0., 0.)), MH(vec2(1., 0.)), f.x), mix(MH(vec2(0., 1.)), MH(vec2(1., 1.)), f.x), f.y); }
 vec3 misted(vec3 c, vec3 eye, vec3 at) {
   if (mistD <= 0.) return c;
   vec3 v = at - eye; float len = length(v); vec3 d = v / len;
-  len = min(len, 60.);
+  len = clamp(len - mistNear, 0., 60.); eye += d * mistNear;                      // 人在屋里：雾在门外头
   float up = d.y * .42, s = abs(up) < 1e-3 ? len : (1. - exp(-up * len)) / up;
   vec3 m = eye + d * min(len, 14.);
   float tau = mistD * exp(-.42 * max(eye.y, 0.)) * s * (.6 + .8 * mistN(m.xz * .22 + mistT * vec2(.03, .012)));
@@ -19,7 +19,7 @@ vec3 misted(vec3 c, vec3 eye, vec3 at) {
   return mix(mistGlow + mistSun * hg, c, exp(-tau));
 }`
 export function addMist(u) {
-  Object.assign(u, { mistD: mist.density, mistT: mist.time, mistGlow: mist.glow, mistSun: mist.sun, mistDir: mist.dir })
+  Object.assign(u, { mistD: mist.density, mistT: mist.time, mistNear: mist.near, mistGlow: mist.glow, mistSun: mist.sun, mistDir: mist.dir })
 }
 
 // 天空：全景图；夜里加星星和月亮
