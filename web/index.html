@@ -18,6 +18,12 @@ canvas{display:block;touch-action:none;outline:none}
 #views button{border:0;background:none;color:#f3e6d2;font:inherit;font-size:15px;min-height:40px;padding:0 14px;border-radius:7px;cursor:pointer}
 #views button.on{background:#d8a25a;color:#24180c}
 #views button:focus-visible{outline:2px solid #ffe0a8;outline-offset:1px}
+#times{top:calc(70px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));display:flex;padding:4px;gap:2px}
+#times button{border:0;background:none;color:#f3e6d2;font:inherit;font-size:15px;min-height:40px;padding:0 12px;border-radius:7px;cursor:pointer}
+#times button.on{background:#d8a25a;color:#24180c}
+#times button.wait{animation:wait 1s ease-in-out infinite alternate}
+@keyframes wait{to{background:rgba(216,162,90,.45)}}
+#times button:focus-visible{outline:2px solid #ffe0a8;outline-offset:1px}
 #compass{top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:48px;height:48px;border-radius:50%}
 #compass i{position:absolute;inset:0;font-style:normal}
 #compass b{position:absolute;left:0;right:0;top:3px;text-align:center;font-size:13px;font-weight:600}
@@ -35,6 +41,7 @@ canvas{display:block;touch-action:none;outline:none}
 <body>
 <div id="compass" class="box" aria-label="指北针"><i><b>北</b></i></div>
 <div id="views" class="box"><button data-v="top">俯视</button><button data-v="orbit">环绕</button><button data-v="walk">走进去</button></div>
+<div id="times" class="box"><button data-t="dawn">清晨</button><button data-t="noon">正午</button><button data-t="dusk">傍晚</button><button data-t="night">夜里</button></div>
 <div id="more" class="box">屋里还在加载</div>
 <div id="help" class="box"></div>
 <div id="stick" class="box"><i></i></div>

@@ -1,6 +1,6 @@
 """整个院子的网页版：把 capture.py 拍好的各部分合起来，烘光，导出。
 
-  python blender/scripts/web/yard_web.py --tmp 临时夹 [--scale .25] [--light dusk] [--out web/public/models] [--quick]
+  python blender/scripts/web/yard_web.py --tmp 临时夹 [--scale .25] [--light dusk,dawn,noon,night,fire,lamp,tv] [--light-only] [--out web/public/models] [--quick]
 """
 import argparse
 import json
@@ -16,7 +16,8 @@ import numpy as np  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument('--tmp', required=True)
 ap.add_argument('--scale', type=float, default=1)
-ap.add_argument('--light', default='dusk')
+ap.add_argument('--light', default='dusk', help='逗号隔开：dawn 清晨 noon 正午 dusk 傍晚 night 夜里；fire 灶火 lamp 里屋的灯 tv 电视（能开关的单独一层）')
+ap.add_argument('--light-only', action='store_true', help='模型贴图没动，只烘光')
 ap.add_argument('--out', default='web/public/models')
 ap.add_argument('--parts', default='')
 ap.add_argument('--quick', action='store_true', help='光照图小、采样少，只看对不对')
@@ -61,30 +62,60 @@ if door:
     moving.append(hinge('厨房门扇', K['rect']['x1'], -kd['z'], [-1, 0]))
 P.merge(sizes, [m['name'] for m in moving])
 cast = P.leaves_in()
-{'dusk': dusk.build, 'dawn': times.dawn, 'noon': times.noon, 'night': times.night}[a.light]()
-dusk.portals()
-doors = [o for o in bpy.data.objects if o.name.startswith('天光口')]
 lamps = []
 
 
 def lamp(name, kind, at, energy, color, size):
     l = bpy.data.lights.new(name, kind)
-    l.energy, l.color, l.shadow_soft_size = energy, color, size
+    l.energy, l.color = energy, color
+    if kind == 'POINT':
+        l.shadow_soft_size = size
     o = bpy.data.objects.new(name, l)
     o.location = at
     bpy.context.scene.collection.objects.link(o)
     lamps.append(o)
+    return o
 
 
-for j in J.values():
-    for l in j['lights']:
-        if l['name'].startswith('灶'):
-            lamp(l['name'], l['kind'], l['at'], l['energy'], l['color'], l['size'])
-if a.light == 'night':
-    for j in J.values():
-        for c in j['lamps']:
-            if not (-1.7 < c[0] < 1.6 and c[1] > 4):                                       # 里屋的灯要自己拉
+def sky(name):
+    """换一档时间：太阳、天空、夜里的灯"""
+    global doors
+    for o in [o for o in bpy.data.objects if o.type == 'LIGHT' or o.name.startswith('薄雾')]:
+        bpy.data.objects.remove(o)
+    lamps.clear()
+    {'dusk': dusk.build, 'dawn': times.dawn, 'noon': times.noon, 'night': lambda: times.night(False)}[name]()         # 星星网页里自己画，拍全景会糊
+    for o in [o for o in bpy.data.objects if o.name.startswith('薄雾')]:
+        bpy.data.objects.remove(o)
+    dusk.portals()
+    doors = [o for o in bpy.data.objects if o.name.startswith('天光口')]
+    if name == 'night':
+        for c in bulbs:
+            if not inner(c):                                                           # 里屋的灯要自己拉
                 lamp('灯泡光', 'POINT', c, 48 * (.45 if c[0] < -4.4 and c[1] < 3 else 1), (1.0, .66, .34), .018)
+
+
+bulbs = [list(c) for c in sorted({tuple(np.round(c, 4)) for j in J.values() for c in j['lamps']})]
+inner = lambda c: -1.7 < c[0] < 1.6 and c[1] > 4
+
+
+def layer(name):
+    """能开关的光，单独一层：灶火、里屋的灯、电视。返回照得到哪几个区"""
+    sky('noon')
+    if name == 'fire':
+        for l in {l['name']: l for j in J.values() for l in j['lights'] if l['name'].startswith('灶')}.values():
+            lamp(l['name'], l['kind'], l['at'], l['energy'], l['color'], l['size'])
+        return ['kitchen']
+    if name == 'lamp':
+        lamp('灯泡光', 'POINT', next(c for c in bulbs if inner(c)), 48, (1.0, .66, .34), .018)
+        return ['west', 'yard']
+    V = next(p['V'] for p in P.list if p['name'] == '外_电视')                         # 电视朝南
+    lo, hi = V.min(0), V.max(0)
+    l = lamp('电视光', 'AREA', ((lo[0] * .6 + hi[0] * .4), lo[1] - .03, (lo[2] + hi[2]) / 2), 5, (.62, .78, 1.0), 0)
+    l.data.shape, l.data.size, l.data.size_y = 'RECTANGLE', .30, .23
+    l.rotation_euler = (np.pi / 2, 0, 0)
+    return ['west']
+
+
 if a.threads:
     bpy.context.scene.render.threads_mode, bpy.context.scene.render.threads = 'FIXED', a.threads
 if os.environ.get('UV2'):                                                               # 只要展开数据，离线查光照图用
@@ -92,9 +123,6 @@ if os.environ.get('UV2'):                                                       
     pickle.dump([{k: p[k] for k in ('name', 'region', 'rect', 'cut', 'V', 'F', 'uv2')} for p in P.list], open(os.environ['UV2'], 'wb'))
     sys.exit()
 print(f'合好 {time.time() - t0:.0f}s，挡光的叶子 {len(cast)}', flush=True)
-q = 2 if a.quick else 1
-P.bake_light(a.light, cast, {k: max(v // q, 8) for k, v in dict(yard=14, west=96, east=96, kitchen=96, far=16).items()}, lamps, doors, a.keep.split(','))
-
 
 def ground(x, z):
     """脚底下多高（院子坐标）"""
@@ -130,7 +158,7 @@ def house_walls():
 
 
 out = pathlib.Path(a.out)
-info = P.export(out)
+out.mkdir(parents=True, exist_ok=True)
 panes = []
 for j in J.values():
     for b in j['glass']:
@@ -143,9 +171,25 @@ for j in J.values():
 moving = [m for m in moving if any(p['name'] == m['name'] for p in P.list)]
 walk = dict(solids=house_walls() + P.rects(ground), steps=dict(H['steps'], z=H['rect']['z1'], top=FLOOR),
             doors=[[q['door']['x'], H['rect']['z1'] - .12, 'z', q['door']['width']] for q in H['rooms']] + [[K['rect']['x1'] - .12, K['door']['z'], 'x', K['door']['width']], [-1.5, H['rect']['z0'] + .24 + LAYOUT['WEST_ROOM']['innerDoor']['z'], 'x', .8]])
-light = dict(lights=[dict(name=o.name, at=to_web(o.location), energy=o.data.energy, color=list(o.data.color)) for o in lamps], lamps=[to_web(c) for j in J.values() for c in j['lamps']])
-info = dict(regions=info, glass=[{k: v for k, v in p.items() if k not in 'cn'} for p in panes], walk=walk, moving=moving, **light)
+where = [dict(at=to_web(c), inner=bool(inner(c))) for c in bulbs]
+chimney = [K['chimney'][k] for k in ('x', 'top', 'z')]
+if a.light_only:
+    info = json.loads((out / 'yard.json').read_text()) | dict(bulbs=where, chimney=chimney)
+else:                                                                    # 形状、贴图没动，只烘光的时候不用再导出
+    info = dict(regions=P.export(out), glass=[{k: v for k, v in p.items() if k not in 'cn'} for p in panes], walk=walk, moving=moving, bulbs=where, chimney=chimney)
 (out / 'yard.json').write_text(json.dumps(info, ensure_ascii=False))
 rooms = dict(west=(-3.4, 6.2, 1.9), east=(4.2, 6.2, 1.9), kitchen=(-5.5, .0, 1.5))
-P.save_light(out, a.light, (-2.6, .8, 1.5), rooms, cast, lamps, panes)
+q = 2 if a.quick else 1
+for name in a.light.split(','):
+    per = {k: max(v // q, 8) for k, v in dict(yard=20 if name == 'night' else 14, west=96, east=96, kitchen=96, far=16).items()}
+    if name in ('fire', 'lamp', 'tv'):
+        rs = layer(name)
+        P.bake_light(name, cast, per, lamps, (), a.keep.split(','), only=rs)
+        P.save_layer(out, name, rs)
+        continue
+    sky(name)
+    P.bake_light(name, cast, per, lamps, doors, a.keep.split(','))
+    H_, k = times.HAZE[name]
+    more = dict(haze=[c * k for c in H_], mist=times.MIST.get(name, [0, [1, 1, 1]]), smoke=times.SMOKE[name], bulbs=[to_web(o.location) for o in lamps])
+    P.save_light(out, name, (-2.6, .8, 1.5), rooms, cast, lamps, panes, more=more)
 print(f'全部 {time.time() - t0:.0f}s', flush=True)

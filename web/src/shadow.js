@@ -1,8 +1,8 @@
 // 影子：离挡光的东西越远越虚（太阳不是一个点），贴着墙根的地方是实的
 import * as THREE from 'three'
 
-export function softShadows(quality, spread) {
-  // spread：影子图上，每单位深度差对应的虚边半径（0..1 的图坐标）
+export function softShadows(quality) {
+  // shadowRadius 借来放：影子图上，每单位深度差对应的虚边半径（0..1 的图坐标），太阳月亮大小不一样
   const C = THREE.ShaderChunk
   const a = C.shadowmap_pars_fragment
   const mark = 'float getShadow( sampler2D shadowMap'
@@ -25,13 +25,13 @@ export function softShadows(quality, spread) {
       vec2 uv = shadowCoord.xy;
       if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1. || shadowCoord.z > 1.) return 1.;
       float phi = ign(gl_FragCoord.xy) * 6.2831853, z = shadowCoord.z, sum = 0., n = 0.;
-      float reach = ${(spread * .35).toFixed(6)};
+      float reach = shadowRadius * .35;
       for (int i = 0; i < ${nb}; i++) {
         float d = textureLod(shadowMap, uv + disk(i, ${nb}., phi) * reach, 0.).r;
         if (d < z - .00005) { sum += d; n += 1.; }
       }
       if (n < .5) return 1.;
-      float r = clamp((z - sum / n) * ${spread.toFixed(6)}, .9 / shadowMapSize.x, reach);
+      float r = clamp((z - sum / n) * shadowRadius, .9 / shadowMapSize.x, reach);
       float s = 0.;
       for (int i = 0; i < ${nf}; i++) s += lit1(shadowMap, uv + disk(i, ${nf}., phi) * r, shadowMapSize, z);
       return mix(1., s / ${nf}., shadowIntensity);

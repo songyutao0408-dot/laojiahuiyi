@@ -204,14 +204,18 @@ class Yard(Pieces):
         return out
 
     # ------------------------------------------------------------ 烘光
-    def bake_light(self, light, casters, samples, lamps=(), portals=(), keep=()):
-        """天光、灯、火（直接+反弹）和太阳的反弹光，两遍加起来；太阳直射留给网页实时算"""
+    def bake_light(self, light, casters, samples, lamps=(), portals=(), keep=(), only=None):
+        """天光、灯（直接+反弹）和太阳的反弹光，两遍加起来；太阳直射留给网页实时算。only=[区]：单独一层能开关的光（灶火、里屋的灯、电视），不要天光和太阳"""
         sc = bpy.context.scene
-        suns = [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
+        suns = [] if only else [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
         for r, objs in self.objs.items():
+            if only and r not in only:
+                continue
             done = self.tmp / f'{light}_{r}_light.txt'
             geo = hashlib.md5(b''.join(np.asarray(p[k], 'float32').tobytes() for p in self.list if p['region'] == r for k in ('V', 'uv2')) + f'{self.sizes}'.encode()).hexdigest()      # 只看这个区自己变没变
-            mark = f'{geo} {samples[r]}'
+            mark = f'{geo} {samples[r]}' + ' 火另烘' * (r == 'kitchen')
+            old = next((f for f in self.tmp.glob(f'*_{r}_light.txt') if f.read_text().split(' ')[0] == geo and (self.tmp / f.name.replace('_light.txt', '_near.npy')).exists()), None)      # 形状没变，“压在底下”不用再量
+            old = old and np.load(self.tmp / old.name.replace('_light.txt', '_near.npy'))
             if done.exists() and r in keep:
                 done.write_text(mark)
             if done.exists() and done.read_text() == mark:
@@ -248,8 +252,8 @@ class Yard(Pieces):
                 for o in objs:
                     o.select_set(True)
                 bpy.context.view_layer.objects.active = objs[0]
-                for on in (True, False):                                              # 先天光和灯，再太阳
-                    bg.inputs[1].default_value = sky if on else 0
+                for on in (True,) if only else (True, False):                          # 先天光和灯，再太阳
+                    bg.inputs[1].default_value = sky if on and not only else 0
                     for s in suns:
                         s.hide_render = on
                     for s in list(lamps) + doors:
@@ -264,11 +268,13 @@ class Yard(Pieces):
                     tot = tot + a.reshape(size, size, 4)[::-1]
                 for s in suns + list(lamps) + doors + list(casters):                   # 第三遍：八毫米以内就被挡住的，是压在别的东西底下的点
                     s.hide_render = True
-                sc.world.light_settings.distance, sc.cycles.samples = .008, 16
-                im.pixels.foreach_set(np.zeros(size * size * 4, 'float32'))
-                bpy.ops.object.bake(type='AO')
-                im.pixels.foreach_get(a)
-                near = a.reshape(size, size, 4)[::-1][..., 0].copy()
+                near = old
+                if old is None:
+                    sc.world.light_settings.distance, sc.cycles.samples = .008, 16
+                    im.pixels.foreach_set(np.zeros(size * size * 4, 'float32'))
+                    bpy.ops.object.bake(type='AO')
+                    im.pixels.foreach_get(a)
+                    near = a.reshape(size, size, 4)[::-1][..., 0].copy()
             bg.inputs[1].default_value = sky
             for s in suns:
                 s.hide_render = False
@@ -479,34 +485,56 @@ class Yard(Pieces):
             lo, hi = np.floor(u.min(0)).astype(int) - 1, np.ceil(u.max(0)).astype(int) + 1
             a[lo[1]:hi[1], lo[0]:hi[0]] = np.average(a[at[q, 1], at[q, 0]], axis=0, weights=k[q])
 
-    def save_light(self, folder, light, eye, rooms, casters, lamps=(), panes=(), leaf=.6):
-        """光照图开方压成 8 位；天空和各屋四周各拍一张全景（半精度）；太阳的方向、颜色写进 json"""
+    def clean(self, light, r):
+        """烘好的光：补上压在底下的点，去噪，圆的东西抹匀"""
+        a = np.load(self.tmp / f'{light}_{r}_light.npy')
+        on = a[..., 3] > .5
+        hid = on & (np.load(self.tmp / f'{light}_{r}_near.npy') < .3)              # 压在别的东西底下的点：从旁边看得见的地方补，墙角、衣襟才没有黑边
+        c = np.concatenate([p['uv2'].reshape(-1, 3, 2).mean(1) for p in self.list if p['region'] == r and not p['cut']])      # 沿用上回的光时，确认位置对得上
+        c = np.clip((c * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
+        if on[c[:, 1], c[:, 0]].mean() < .85:
+            print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
+        a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
+        self.soft(r, a, hid)
+        self.stuck(r, a, hid)
+        return a, on
+
+    @staticmethod
+    def squeeze(path, a, on, top, pw, half=1):
         from PIL import Image
+        rng = float(np.percentile(a.max(-1)[on], top))
+        im = Image.fromarray((np.clip(a / rng, 0, 1) ** (1 / pw) * 255 + .5).astype('uint8'))
+        if half > 1:
+            im = im.resize((im.width // half, im.height // half), Image.BOX)
+        im.save(path, quality=93, method=5)
+        return dict(range=rng, pow=pw, mean=float(np.median(a[on] @ [.2126, .7152, .0722])))
+
+    def save_layer(self, folder, name, regions):
+        """能开关的光：灶火、里屋的灯、电视。记在 layers.json 里"""
+        f = pathlib.Path(folder) / 'layers.json'
+        J = json.loads(f.read_text()) if f.exists() else {}
+        J[name] = {}
+        for r in regions:
+            a, on = self.clean(name, r)
+            if name == 'fire':                                                         # 灶口跟前的柴离火太近，压一压，不然白成一片
+                k = 9 * max(float(np.median(a.max(-1)[on])), 1e-5)
+                m = a.max(-1, keepdims=True)
+                a = np.where(m > k, a / np.maximum(m, 1e-9) * k * (1 + np.log(np.maximum(m / k, 1)) * .5), a)
+            J[name][r] = self.squeeze(f.parent / f'{name}_{r}.webp', a, on, 99.95, 4, 2 if r == 'yard' else 1)
+        f.write_text(json.dumps(J))
+        print('层', name, J[name], flush=True)
+
+    def save_light(self, folder, light, eye, rooms, casters, lamps=(), panes=(), leaf=.6, more=None):
+        """光照图开方压成 8 位；天空和各屋四周各拍一张全景（半精度）；太阳的方向、颜色写进 json"""
         folder = pathlib.Path(folder)
         sc = bpy.context.scene
         s = next(o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN')
         d = s.matrix_world.to_3x3() @ __import__('mathutils').Vector((0, 0, -1))
-        out = dict(exposure=sc.view_settings.exposure, leaf=leaf, regions={}, sun=dict(dir=to_web(d), color=list(s.data.color), energy=s.data.energy, angle=float(np.degrees(s.data.angle))))
+        out = dict(exposure=sc.view_settings.exposure, leaf=leaf, regions={}, sun=dict(dir=to_web(d), color=list(s.data.color), energy=s.data.energy, angle=float(np.degrees(s.data.angle))), **(more or {}))
         for r in self.objs:
-            a = np.load(self.tmp / f'{light}_{r}_light.npy')
-            on = a[..., 3] > .5
-            hid = on & (np.load(self.tmp / f'{light}_{r}_near.npy') < .3)              # 压在别的东西底下的点：从旁边看得见的地方补，墙角、衣襟才没有黑边
-            c = np.concatenate([p['uv2'].reshape(-1, 3, 2).mean(1) for p in self.list if p['region'] == r and not p['cut']])      # 沿用上回的光时，确认位置对得上
-            c = np.clip((c * [1, -1] + [0, 1]) * self.sizes[r], 0, self.sizes[r] - 1).astype(int)
-            if on[c[:, 1], c[:, 0]].mean() < .85:
-                print(f'  ！{r} 的光和模型对不上，要重烘', flush=True)
-            a = self.denoise(atlas.fill(a[..., :3], on & ~hid, 12))
-            self.soft(r, a, hid)
-            self.stuck(r, a, hid)
-            if r == 'kitchen':                                                         # 灶口跟前的柴离火太近，压一压，不然白成一片
-                k = 9 * max(float(np.median(a.max(-1)[on])), 1e-5)
-                m = a.max(-1, keepdims=True)
-                a = np.where(m > k, a / np.maximum(m, 1e-9) * k * (1 + np.log(np.maximum(m / k, 1)) * .5), a)
-            rng = float(np.percentile(a.max(-1)[on], 99.7 if r in ('yard', 'far') else 99.95))
-            pw = 2 if r in ('yard', 'far') else 4                                      # 屋里亮的地方极亮、暗的地方极暗，多开一次方
-            Image.fromarray((np.clip(a / rng, 0, 1) ** (1 / pw) * 255 + .5).astype('uint8')).save(folder / f'{light}_{r}.webp', quality=93, method=5)
-            lit = a[on] @ [.2126, .7152, .0722]
-            out['regions'][r] = dict(range=rng, pow=pw, mean=float(np.median(lit)))
+            a, on = self.clean(light, r)
+            out['regions'][r] = self.squeeze(folder / f'{light}_{r}.webp', a, on, 99.95 if r not in ('yard', 'far') or light == 'night' else 99.7,
+                                          2 if r in ('yard', 'far') and light != 'night' else 4)          # 屋里、夜里：亮的极亮、暗的极暗，多开一次方
         all_ = self.everything() + list(casters) + [s] + list(lamps)
         out['sky'], out['env'] = [1024, 512], [512, 256]
         self.panorama(folder / f'{light}_sky.bin', [], eye, 1024, 512, 16)

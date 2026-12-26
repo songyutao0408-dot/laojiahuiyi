@@ -1,5 +1,6 @@
 // 给 glb 里的材质接上光照图；树叶透光、随风摆
 import * as THREE from 'three'
+import { addMist, MIST } from './air.js'
 
 export const wind = { value: 0 }
 // 远处的雾：和 Blender 里远处树林的雾是一个颜色
@@ -9,6 +10,11 @@ const HAZE = `
 const fogged = s => {
   s.uniforms.haze = haze
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 haze;').replace('#include <opaque_fragment>', '#include <opaque_fragment>' + HAZE)
+}
+const misty = s => {                                              // 院子里、院外的东西隔着清晨的薄雾
+  addMist(s.uniforms)
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + MIST)
+    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = misted(gl_FragColor.rgb, cameraPosition, cameraPosition - vViewPosition * mat3(viewMatrix));')
 }
 
 // 眼睛是分着适应的：站在院子里往黑屋里看，屋里也看得见一点；站在屋里往外看，外头不会白成一片
@@ -30,15 +36,25 @@ float grain(vec3 p) {
              mix(mix(spot(i + vec3(0,0,1)), spot(i + vec3(1,0,1)), f.x), mix(spot(i + vec3(0,1,1)), spot(i + vec3(1,1,1)), f.x), f.y), f.z);
 }`
 
-// 光照图存的是 sqrt(光/最大值)，8 位也不断层
-export function lit(m, light, range, kind = '', pow = 2, gain = { value: 1 }, even = 0) {
+// 光照图存的是开了方的（光/最大值），8 位也不断层。u：这个区共用的一套数，换时间只改它
+//   layers：能开关的光（灶火、里屋的灯、电视），各自一张图，亮多少看 layerK
+export function lights(names, even) {
+  const u = { lightRange: { value: 1 }, lightPow: { value: 2 }, gain: { value: 1 }, evenAt: { value: 0 } }
+  for (let i = 0; i < names.length; i++) { u['layer' + i] = { value: black }; u['layerK' + i] = { value: 0 } }
+  return { u, names, even }
+}
+export const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
+black.needsUpdate = true
+
+export function lit(m, light, L, kind = '', outdoors = true) {
+  const { u, names, even } = L
   m.lightMap = light
   m.lightMapIntensity = 1
   m.envMapIntensity = 1
   m.onBeforeCompile = s => {
-    s.uniforms.lightRange = range
+    Object.assign(s.uniforms, u)
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float lightRange;' + GRAIN)
+      .replace('#include <common>', '#include <common>\nuniform float lightRange, lightPow, evenAt;' + names.map((_, i) => `uniform sampler2D layer${i}; uniform float layerK${i};`).join(' ') + GRAIN)
       .replace('#include <map_fragment>', kind === 'far' || kind === 'glow' ? '#include <map_fragment>' : `
         #ifdef USE_MAP
         { // 走近了贴图不够细：粗糙的东西（土、砖、布）掺一点真尺寸的细颗粒，压缩留下的方块也打散
@@ -101,32 +117,35 @@ export function lit(m, light, range, kind = '', pow = 2, gain = { value: 1 }, ev
       .replace('#include <lights_fragment_maps>', `
         #ifdef USE_LIGHTMAP
           vec3 lt = texture2D(lightMap, vLightMapUv).rgb;
-          ${pow === 4 ? 'lt *= lt;' : ''}
-          vec3 lightMapIrradiance = lt * lt * lightRange * PI * texelRoughness.r;          // 天光和反弹光；砖缝里再暗一点
-          ${even ? `lightMapIrradiance *= pow(${even.toExponential(4)} / (dot(lt * lt * lightRange, vec3(.333)) + ${(even * .02).toExponential(4)}), .3);      // 又黑又亮的屋子，眼睛会把两头往中间拉` : ''}
+          lt *= lt; if (lightPow > 3.) lt *= lt;
+          lt *= lightRange;
+          ${names.map((_, i) => `if (layerK${i} > 0.) { vec3 q = texture2D(layer${i}, vLightMapUv).rgb; q *= q; lt += q * q * layerK${i}; }`).join('\n')}
+          vec3 lightMapIrradiance = lt * PI * texelRoughness.r;          // 天光和反弹光；砖缝里再暗一点
+          ${even ? `if (evenAt > 0.) lightMapIrradiance *= pow(evenAt / (dot(lt, vec3(.333)) + evenAt * .02), ${even.toFixed(2)});      // 又黑又亮的地方，眼睛会把两头往中间拉` : ''}
           irradiance += lightMapIrradiance;
         #endif
         #if defined(USE_ENVMAP) && defined(STANDARD)
           vec3 env = getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);
-          float seen = texelRoughness.r * clamp(dot(lt * lt * lightRange, vec3(.333)) * 2.2, 0., 1.);   // 背光、墙角里反光也暗
+          float seen = texelRoughness.r * clamp(dot(lt, vec3(.333)) * 2.2, 0., 1.);   // 背光、墙角里反光也暗
           radiance += env * seen;
         #endif`)
+    adapted(s, u.gain)                                             // 倒着套：先远雾，再薄雾，最后眼睛适应
+    if (outdoors) misty(s)
     if (kind === 'far') fogged(s)
-    adapted(s, gain)
     if (kind === 'glow') s.uniforms.fire = fire, s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float fire;').replace('#include <opaque_fragment>', `
         outgoingLight = totalDiffuse + totalSpecular + pow(diffuseColor.rgb, vec3(1.5)) * vec3(1.5, .42, .07) * fire / gain;            // 炭火自己发亮
         #include <opaque_fragment>`)
   }
-  m.customProgramCacheKey = () => 'lit' + kind + pow + even
+  m.customProgramCacheKey = () => ['lit', kind, names.length, even, outdoors].join()
   return m
 }
 
 // 叶片卡：一张带透明边的小片，边上按清楚程度羽化，远了不闪
-export function card(m, through, sway, dry, tint, hair, far, gain) {
-  return leaf(m, through, sway, dry, tint, hair, far, gain, true)
+export function card(m, through, sway, dry, tint, hair, far, gain, outdoors) {
+  return leaf(m, through, sway, dry, tint, hair, far, gain, outdoors, true)
 }
 
-export function leaf(m, through, sway, dry, tint, hair = false, far = false, gain = { value: 1 }, cut = false) {
+export function leaf(m, through, sway, dry, tint, hair = false, far = false, gain = { value: 1 }, outdoors = true, cut = false) {
   m.side = THREE.DoubleSide
   if (!cut) m.normalMap = null
   if (cut) { m.alphaTest = 0; m.alphaToCoverage = true }
@@ -195,10 +214,11 @@ export function leaf(m, through, sway, dry, tint, hair = false, far = false, gai
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         irradiance *= ${hair ? '.62 + .38 * vSky' : '.12 + vSky * (.35 + .75 * vSky)'};                      // 看不见天的地方暗
         radiance *= vSky;`)
-    if (far) fogged(s)
     adapted(s, gain)
+    if (outdoors) misty(s)
+    if (far) fogged(s)
   }
-  m.customProgramCacheKey = () => ['leaf', sway, dry, hair, far, cut].join()
+  m.customProgramCacheKey = () => ['leaf', sway, dry, hair, far, cut, outdoors].join()
   return m
 }
 

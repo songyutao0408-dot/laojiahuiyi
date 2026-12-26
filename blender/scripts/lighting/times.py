@@ -12,14 +12,14 @@ from materials.lib import M
 def dawn():
     """太阳刚上来，东南偏东，粉橙色；院子里一层薄雾"""
     dusk.build(azimuth=-66, elevation=17, sun=4.6, sky=.20, exposure=.60, color=(1.0, .60, .42))
-    mist(.024, (1.0, .90, .84))
+    mist(*MIST['dawn'])
 
 
 def noon():
     dusk.build(azimuth=0, elevation=48, sun=7.6, sky=.14, exposure=-.28, color=(1.0, .95, .88))
 
 
-def night():
+def night(stars=True):
     """月光从东南来，发蓝；满天星；外屋、东北屋、厨房的灯泡亮着"""
     dusk.build(azimuth=-45, elevation=40, sun=.36, sky=0, exposure=2.85, color=(.46, .64, 1.0))
     sc = bpy.context.scene
@@ -32,7 +32,7 @@ def night():
     grad = n('ShaderNodeMapRange', {0: s, 1: 0.0, 2: .7, 3: 1.0, 4: 0.0}).outputs[0]
     base = n('ShaderNodeMix', {0: grad, 6: (.0026, .0044, .0105, 1), 7: (.0085, .0120, .0215, 1)}, data_type='RGBA').outputs[2]
     out = base
-    for sc_, thr, e in ((95, .11, .16), (210, .16, .055), (38, .055, .55)):              # 三种亮度的星
+    for sc_, thr, e in () if not stars else ((95, .11, .16), (210, .16, .055), (38, .055, .55)):              # 三种亮度的星
         v = n('ShaderNodeTexVoronoi', {'Vector': d, 'Scale': float(sc_)})
         star = n('ShaderNodeMapRange', {0: v.outputs['Distance'], 1: thr, 2: thr * .3, 3: 0.0, 4: 1.0}).outputs[0]
         r = n('ShaderNodeSeparateXYZ', {0: v.outputs['Color']}).outputs
@@ -125,7 +125,8 @@ def smoke(amount=1.0):
     box('炊烟', (x0 - .9, y0 - 4.6, z0 - .05), (x0 + 5.0, y0 + .9, z0 + H), m)
 
 
-HAZE = {'dawn': ((.90, .70, .62), .52), 'morning': ((.78, .76, .70), .62), 'noon': ((.70, .78, .88), .80), 'night': ((.0060, .0085, .0150), 1.0)}
+MIST = {'dawn': (.024, (1.0, .90, .84))}
+HAZE = {'dusk': ((.80, .70, .56), .62), 'dawn': ((.90, .70, .62), .52), 'morning': ((.78, .76, .70), .62), 'noon': ((.70, .78, .88), .80), 'night': ((.0060, .0085, .0150), 1.0)}
 SMOKE = {'dawn': 1.0, 'dusk': .8, 'morning': .9, 'noon': .25, 'night': 0}
 
 

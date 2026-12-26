@@ -5,7 +5,8 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { loadLook, makeOutput } from './look.js'
 import { softShadows } from './shadow.js'
-import { card, fire, glass, leaf, lit, wind } from './materials.js'
+import { card, fire, glass, haze, leaf, lights, lit, wind } from './materials.js'
+import { makeBulb, makeSky, makeSmoke, mist } from './air.js'
 import { EYE, makeWalk, whereAt } from './walk.js'
 import { makeInput } from './input.js'
 
@@ -128,9 +129,12 @@ const app = window.__app = { THREE, scene, camera, controls: orbit, renderer, in
 const man = new THREE.LoadingManager()
 const get = u => fetch(base + u).then(r => { if (!r.ok) throw new Error('少了文件 ' + u); return r.json() })
 const raw = u => fetch(base + u).then(r => { if (!r.ok) throw new Error('少了文件 ' + u); return r.arrayBuffer() })
-const time = q.get('time') || 'dusk'
+const TIMES = ['dawn', 'noon', 'dusk', 'night']
+let time = TIMES.includes(q.get('time')) ? q.get('time') : 'dusk'
+const LAYERS = { kitchen: ['fire'], west: ['lamp', 'tv'], yard: ['lamp'] }       // 能开关的光照得到哪几个区
+const glow = { fire: 1, lamp: +(q.get('lamp') === 'on'), tv: +(q.get('tv') === 'on') }
 const R = {}                                                      // 每个区域：范围、环境反光、曝光
-let info, light, look, ktx, sun, out, pmrem
+let info, light, layers, look, ktx, sun, out, pmrem, sky, smoke
 const names = { yard: '院子', far: '院外', west: '西北屋', east: '东北屋', kitchen: '厨房' }
 
 const pano = (buf, [w, h]) => {
@@ -142,6 +146,37 @@ const pano = (buf, [w, h]) => {
   return e
 }
 
+// 一个区在某一档时间里的光：光照图、环境反光
+async function skin(t, r, L) {
+  const [lmap, env] = await Promise.all([lightmap(`${t}_${r}`), r === 'far' ? null : raw(`${t}_env_${r}.bin`)])
+  return { t, lmap, env: env && pano(env, L.env) }
+}
+const lightmap = async f => Object.assign(await new THREE.TextureLoader(man).loadAsync(`${base}${f}.webp`), { colorSpace: THREE.NoColorSpace, flipY: false, channel: 1, generateMipmaps: false, minFilter: THREE.LinearFilter })
+
+// 换上：只换贴图和几个数，材质不用重编
+function wear(r, s) {
+  const me = R[r], L = light.regions[r], u = me.lights.u, was = [me.lmap, me.envRT]
+  me.time = s.t
+  me.lmap = s.lmap
+  if (s.env) { me.envRT = pmrem.fromEquirectangular(s.env); s.env.dispose() }
+  me.env = r === 'far' ? R.yard.env : me.envRT.texture
+  me.mean = L.mean
+  u.lightRange.value = L.range
+  u.lightPow.value = L.pow
+  u.evenAt.value = r === 'kitchen' ? L.mean : 0
+  me.group.traverse(o => {
+    if (!o.isMesh || o.userData.pane) return
+    if (o.material.lightMap) o.material.lightMap = s.lmap
+    o.material.envMap = me.env
+  })
+  for (const w of was) if (w && w !== me.lmap && w !== me.envRT) w.dispose()
+}
+
+// 能开关的光亮多少
+function shine() {
+  for (const r in R) for (const [i, n] of (LAYERS[r] || []).entries()) R[r].lights.u['layerK' + i].value = glow[n] * (layers[n]?.[r]?.range || 0)
+}
+
 async function region(r, say = () => {}) {
   const I = info.regions[r]
   if (!I) return
@@ -149,14 +184,13 @@ async function region(r, say = () => {}) {
   let n = 0
   const tick = x => { say(++n / jobs); return x }
   const inside = r !== 'yard' && r !== 'far'
-  const [lmap, gltf, bin, env] = await Promise.all([
-    new THREE.TextureLoader(man).loadAsync(`${base}${time}_${r}.webp`).then(tick),
+  const own = LAYERS[r] || []
+  let [dress, gltf, bin, tex] = await Promise.all([
+    skin(time, r, light).then(tick),
     new GLTFLoader(man).setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}${r}.glb`).then(tick),
     raw(r + '.bin').then(tick),
-    r === 'far' ? null : raw(`${time}_env_${r}.bin`),
+    Promise.all(own.map(n => layers[n]?.[r] ? lightmap(`${n}_${r}`) : null)),
   ])
-  Object.assign(lmap, { colorSpace: THREE.NoColorSpace, flipY: false, channel: 1, generateMipmaps: false, minFilter: THREE.LinearFilter })
-  const envMap = env ? pmrem.fromEquirectangular(pano(env, light.env)).texture : R.yard.env
   const max = Math.min(low ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), maps = {}
   await Promise.all(I.pages.flatMap(p => ['color', 'normal', 'orm'].map(async k => {
     const x = tick(await ktx.loadAsync(`${base}${p}_${k}${low ? '_s' : ''}.ktx2`))
@@ -164,12 +198,13 @@ async function region(r, say = () => {}) {
     x.anisotropy = max
     ;(maps[p] ||= {})[k] = x
   })))
-  const L = light.regions[r], range = { value: L.range }, gain = { value: 1 }
-  R[r] = { gain, env: envMap, range: L.range, mean: L.mean, group: new THREE.Group() }
+  const L = lights(own, r === 'kitchen' ? .3 : 0), gain = L.u.gain, group = new THREE.Group()
+  own.forEach((n, i) => { if (tex[i]) L.u['layer' + i].value = tex[i] })
+  const blank = R.yard?.env || new THREE.DataTexture(new Uint8Array(4), 1, 1)
   const kind = n => { const i = n.lastIndexOf('_'); return i < 0 ? [n, ''] : [n.slice(0, i), n.slice(i + 1)] }
   const material = name => {
     const [page, cut] = kind(name), m = maps[page]
-    const s = new THREE.MeshStandardMaterial({ map: m.color, normalMap: m.normal, roughnessMap: m.orm, metalnessMap: m.orm, roughness: 1, metalness: 1, name, normalScale: new THREE.Vector2(1, -1), envMap })
+    const s = new THREE.MeshStandardMaterial({ map: m.color, normalMap: m.normal, roughnessMap: m.orm, metalnessMap: m.orm, roughness: 1, metalness: 1, name, normalScale: new THREE.Vector2(1, -1), envMap: blank })
     if (cut === '镂空') { s.alphaTest = .5; s.side = THREE.DoubleSide }
     if (cut === '纱') { s.transparent = true; s.depthWrite = false; s.side = THREE.DoubleSide }
     return s
@@ -180,19 +215,19 @@ async function region(r, say = () => {}) {
     if (o.name.startsWith('叶_')) continue
     const cut = kind(o.material.name)[1]
     o.material = material(o.material.name)
-    lit(o.material, lmap, range, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', L.pow || 2, gain, r === 'kitchen' ? L.mean : 0)
+    lit(o.material, dress.lmap, L, r === 'far' ? 'far' : cut === '亮' ? 'glow' : cut === '镂空' ? 'cut' : '', !inside)
     o.material.shadowSide = THREE.DoubleSide
     o.castShadow = cut !== '纱' && r !== 'far' || o.name.startsWith('far')
     o.receiveShadow = true
     o.updateMatrix()
     o.matrixAutoUpdate = false
     if (cut === '纱') o.renderOrder = 6
-    R[r].group.add(o)
+    group.add(o)
   }
   for (const i of I.instances) {
     const src = parts[i.mesh]
     if (!src) continue
-    const cards = i.cut === '镂空', m = (cards ? card : leaf)(material(src.material.name), i.through, i.sway, i.kind === '落叶', i.tint, i.kind === '毛', r === 'far', gain)
+    const cards = i.cut === '镂空', m = (cards ? card : leaf)(material(src.material.name), i.through, i.sway, i.kind === '落叶', i.tint, i.kind === '毛', r === 'far', gain, !inside)
     m.envMapIntensity = light.leaf
     if (/(发|刘海|睫毛)$/.test(i.mesh)) {                             // 细头发丝：半透明叠上去，不然是断断续续的黑线
       Object.assign(m, { transparent: true, alphaToCoverage: false, depthWrite: false, defines: { ...m.defines, FINE: '' } })
@@ -211,19 +246,23 @@ async function region(r, say = () => {}) {
     g.castShadow = !['土粒', '毛', '野草', '杨树'].includes(i.kind)
     g.receiveShadow = i.kind !== '杨树'
     g.computeBoundingSphere()
-    R[r].group.add(g)
+    group.add(g)
   }
-  scene.add(R[r].group)
-  if (inside || r === 'yard') await panes(r)
+  while (dress.t !== time) dress = await skin(time, r, light)           // 加载到一半换了时间
+  R[r] = { gain, lights: L, group }
+  wear(r, dress)
+  shine()
+  scene.add(group)
+  if (inside || r === 'yard') panes(r)
   dirty = 3
 }
 
 // 窗玻璃：各映各跟前的景
-let gb
-async function panes(r) {
-  gb ||= await raw(time + '_glass.bin')
-  const one = 512 * 256 * 8, views = panes.views ||= []
-  const dust = new THREE.Color(.43, .35, .23).multiplyScalar(R.yard.range * .5)
+let gb, views = []
+function panes(r) {
+  for (const o of R[r].group.children.filter(o => o.userData.pane)) { R[r].group.remove(o); o.geometry.dispose(); o.material.dispose() }
+  const one = 512 * 256 * 8
+  const dust = new THREE.Color(.43, .35, .23).multiplyScalar(light.regions.yard.mean * 3)
   for (const [i, w] of info.glass.entries()) {
     if (w.region !== r) continue
     const k = light.glass[i]
@@ -232,9 +271,102 @@ async function panes(r) {
     g.position.set(...w.at)
     g.rotation.y = w.rot || 0
     g.renderOrder = 5
+    g.userData.pane = true
     R[r].group.add(g)
   }
 }
+
+// 一档时间里不分区的东西：太阳、天、雾、烟、灯泡、玻璃映的景
+const common = async t => {
+  const L = await get(t + '.json')
+  const [s, g] = await Promise.all([raw(t + '_sky.bin'), raw(t + '_glass.bin')])
+  return { t, L, sky: pano(s, L.sky), glass: g }
+}
+const lamps = new THREE.Group()
+function putOn(c) {
+  time = c.t
+  light = c.L
+  document.body.dataset.time = time
+  for (const b of document.querySelectorAll('#times button')) { b.classList.toggle('on', b.dataset.t === time); b.classList.remove('wait') }
+  const { color, energy, angle, dir } = light.sun, to = new THREE.Vector3(...dir).normalize().negate(), night = time === 'night'
+  sun.color.setRGB(...color)
+  sun.intensity = energy
+  sun.shadow.radius = 69 * Math.tan((angle || .5) * Math.PI / 360) / (2 * RAD)
+  aim(sun.target.position.x, sun.target.position.z)
+  const u = sky.material.uniforms
+  u.pano.value?.dispose()
+  u.pano.value = c.sky
+  u.night.value = +night
+  u.moon.value.copy(to)
+  for (const v of views) v?.dispose()
+  views = []
+  gb = c.glass
+  haze.value.setRGB(...light.haze)
+  const beam = new THREE.Color(...color).multiplyScalar(energy), air = around(c.sky)
+  const [d, tint] = light.mist, tc = new THREE.Color(...tint)
+  mist.density.value = d
+  mist.dir.value.copy(to)
+  mist.sun.value.copy(beam).multiply(tc).multiplyScalar(.6)             // 有一半光让房子和树挡了
+  mist.glow.value.copy(air).multiply(tc)
+  const m = smoke.material.uniforms
+  m.amount.value = light.smoke
+  m.sun.value.copy(beam); m.sky.value.copy(air); m.dir.value.copy(to)
+  smoke.visible = light.smoke > 0
+  bulbs()
+}
+function bulbs() {
+  lamps.clear()
+  for (const p of light.bulbs) lamps.add(makeBulb(p))
+  if (glow.lamp) for (const b of info.bulbs) if (b.inner) lamps.add(makeBulb(b.at))
+}
+// 四周的天平均多亮
+function around(t) {
+  const { data, width: w, height: h } = t.image, c = [0, 0, 0], f = THREE.DataUtils.fromHalfFloat
+  let sum = 0
+  for (let y = 4; y < h; y += 16) {
+    const k = Math.cos((y / h - .5) * Math.PI)
+    for (let x = 0; x < w; x += 16) { sum += k; for (let i = 0; i < 3; i++) c[i] += k * f(data[(y * w + x) * 4 + i]) }
+  }
+  return new THREE.Color(...c.map(v => v / sum))
+}
+
+// 换时间：先在后头下好，再一下子换上，上一幅画面慢慢化开
+let turn = 0, melt = 0, shot = null
+async function setTime(t) {
+  if (t === time && !setTime.next || t === setTime.next) return
+  const me = ++turn
+  setTime.next = t
+  for (const b of document.querySelectorAll('#times button')) b.classList.toggle('wait', b.dataset.t === t)
+  try {
+    const c = await common(t), rs = Object.keys(R)
+    const s = await Promise.all(rs.map(r => skin(t, r, c.L)))
+    if (me !== turn) { c.sky.dispose(); for (const x of s) { x.lmap.dispose(); x.env?.dispose() } return }
+    freeze()
+    putOn(c)
+    rs.forEach((r, i) => wear(r, s[i]))
+    for (const r of rs) if (r !== 'far') panes(r)
+    for (const r of Object.keys(R)) if (!rs.includes(r)) skin(t, r, light).then(x => { if (time === t) { wear(r, x); panes(r) } })      // 正好这会儿刚加载完的屋子
+    shine()
+    ev = null
+    dirty = 3
+  } catch (e) {
+    console.error(e)
+    if (me === turn) $('#more').textContent = '这一档没加载出来，再点一下试试', $('#more').classList.add('on'), setTimeout(() => $('#more').classList.remove('on'), 4000)
+  }
+  if (me === turn) {
+    setTime.next = ''
+    for (const b of document.querySelectorAll('#times button')) b.classList.remove('wait')
+  }
+}
+function freeze() {
+  const s = renderer.getDrawingBufferSize(new THREE.Vector2())
+  if (!shot || shot.image.width !== s.x || shot.image.height !== s.y) { shot?.dispose(); shot = new THREE.FramebufferTexture(s.x, s.y) }
+  draw(wind.value)
+  renderer.copyFramebufferToTexture(shot)
+  out.uniforms.old.value = shot
+  melt = performance.now()
+}
+for (const b of document.querySelectorAll('#times button')) b.addEventListener('click', () => setTime(b.dataset.t))
 
 // 门扇：人走近了自己推开
 const leaves = []
@@ -266,24 +398,27 @@ function swing(dt) {
 }
 
 let dirty = 3
+const RAD = 14.5                                                 // 影子图罩多大
 async function start() {
   resize()
-  ;[look, light, info] = await Promise.all([loadLook(base + 'look.bin'), get(time + '.json'), get('yard.json')])
+  const [first, ...more] = await Promise.all([common(time), loadLook(base + 'look.bin'), get('yard.json'), get('layers.json')])
+  ;[look, info, layers] = more
   out = quad.material = makeOutput(look)
   pmrem = new THREE.PMREMGenerator(renderer)
   ktx = new KTX2Loader(man).setTranscoderPath(import.meta.env.BASE_URL + 'basis/').detectSupport(renderer)
-  scene.background = pano(await raw(time + '_sky.bin'), light.sky)
+  sky = makeSky(null)
+  smoke = makeSmoke(info.chimney, low)
+  scene.add(sky, smoke, lamps)
 
-  sun = new THREE.DirectionalLight(new THREE.Color(...light.sun.color), light.sun.energy)
+  sun = new THREE.DirectionalLight()
   sun.castShadow = true
-  const rad = 14.5
-  softShadows(low ? 'low' : 'high', 69 * Math.tan((light.sun.angle || .5) * Math.PI / 360) / (2 * rad))
-  Object.assign(sun.shadow.camera, { left: -rad, right: rad, top: rad, bottom: -rad, near: 1, far: 70 })
+  softShadows(low ? 'low' : 'high')
+  Object.assign(sun.shadow.camera, { left: -RAD, right: RAD, top: RAD, bottom: -RAD, near: 1, far: 70 })
   sun.shadow.mapSize.setScalar(low ? 2048 : 4096)
   sun.shadow.bias = -.00012
   sun.shadow.normalBias = .012
-  aim(0, 0)
   scene.add(sun, sun.target)
+  putOn(first)
 
   walk = makeWalk(info.walk, { house: [-7.5, 7.5, -9, -4], kitchen: [-7.5, -4.5, -2, 3] })
   const share = { yard: 0, far: 0 }
@@ -300,8 +435,8 @@ async function start() {
     camera.position.set(...fixed.slice(0, 3))
     camera.lookAt(...fixed.slice(3))
   }
-  Object.assign(app, { sun, out, rt, light, info, walk, regions: R, whereAt, look: (a, b) => { yaw = a; pitch = b } })
-  Object.defineProperties(app, { yaw: { get: () => yaw }, pitch: { get: () => pitch }, view: { get: () => view } })
+  Object.assign(app, { sun, out, rt, info, walk, setTime, regions: R, whereAt, look: (a, b) => { yaw = a; pitch = b } })
+  Object.defineProperties(app, { yaw: { get: () => yaw }, pitch: { get: () => pitch }, view: { get: () => view }, light: { get: () => light }, time: { get: () => time } })
   const rest = (async () => { for (const r of ['kitchen', 'west', 'east']) await region(r); $('#more').classList.remove('on'); app.all = true })()
   if (fixed || q.get('wait')) await rest
   else { $('#more').classList.add('on'); rest.catch(fail) }
@@ -336,7 +471,9 @@ let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
 const EV = at => {                                               // 屋里亮多少：按烘出来的光自己算，太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return 0
   const L = light.regions[at === 'inner' ? 'west' : at]
-  return Math.max(0, Math.min(7, Math.log2(.2 / L.mean) - .5)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
+  const e = Math.log2(.2 / L.mean) - .3 - light.exposure
+  if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
+  return Math.max(0, Math.min(7, e)) + ({ inner: .6, kitchen: 1.1 }[at] || 0)
 }
 function frame() {
   const t = performance.now(), dt = Math.min((t - last) / 1000, .1)
@@ -376,7 +513,7 @@ function expose(dt) {
     }
   }
   let want = light.exposure + (q.get('ev') ? +q.get('ev') : e)
-  if (time === 'night') want = light.exposure
+  if (q.get('ev') && at === 'yard') want = light.exposure + +q.get('ev')
   ev = ev === null || fixed ? want : ev + (want - ev) * (1 - Math.exp(-dt * 3))
   out.uniforms.exposure.value = 2 ** ev
   const now = ev - light.exposure
@@ -387,8 +524,12 @@ function expose(dt) {
   fire.value = 2.2 / out.uniforms.exposure.value
 }
 
-function draw(time) {
-  wind.value = time
+function draw(s) {
+  wind.value = mist.time.value = sky.material.uniforms.t.value = smoke.material.uniforms.t.value = s
+  for (const b of lamps.children) b.material.uniforms.k.value = fire.value
+  const k = melt ? 1 - (performance.now() - melt) / 1200 : 0
+  out.uniforms.fade.value = k > 0 ? k * k * (3 - 2 * k) : 0
+  if (k <= 0) melt = 0
   if (dirty > 0 || n % (low ? 3 : 2) === 0) { renderer.shadowMap.needsUpdate = true; dirty-- }
   renderer.setRenderTarget(rt)
   renderer.render(scene, camera)
