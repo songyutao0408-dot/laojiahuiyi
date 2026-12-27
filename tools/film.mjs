@@ -69,37 +69,47 @@ if (job === '录' || job === '样') {
   const rec = job === '录', [W, H] = rec ? [1920, 1080] : [640, 360], every = rec ? 1 : 2, name = f => `${out}/段_${String(f).padStart(5, '0')}.mp4`
   const first = N[0] || 0, last = N[1] || 1e9, t0 = Date.now()
   let next = first, end = last, done = 0
+  const back = []                                                  // 录坏了要重来的段
+  const take = () => { if (back.length) return back.shift(); while (next < end && existsSync(name(next))) next += SEG; if (next >= end) return null; next += SEG; return next - SEG }
   const crew = async who => {                                      // 一个浏览器从头往后走，轮到自己的就画，别人的空跑过去
-    const { pg, close } = await open(W, H, rec ? 'high' : 'low')
-    for (;;) {
-      while (next < end && existsSync(name(next))) next += SEG
-      if (next >= end) break
-      const a = next, z = Math.min(a + SEG, last); next += SEG
-      const t1 = Date.now()
-      if (!await pg.evaluate(async to => { while (film.f < to) if (!await film.step(film.f >= to - 4 || film.f >= to - 44 && film.f - film.cut < 44)) return false; return true }, a)) { end = Math.min(end, a); break }          // 头几帧画了不存：影子的底子、换时间的化开都得接上
-      const tmp = name(a) + '.半.mp4'
-      let n = 0
-      await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-r', String(30 / every), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', rec ? '10' : '20', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', tmp], async p => {
+    let win = null, at = 0, bad = 0
+    for (let a; (a = take()) !== null;) {
+      const z = Math.min(a + SEG, last), t1 = Date.now(), tmp = name(a) + '.半.mp4'
+      let n = 0, over = false, p = null
+      try {
+        if (win && at > a) { await win.close(); win = null }          // 只能往前走，要退回去就重开
+        win ||= await open(W, H, rec ? 'high' : 'low')
+        if (!await win.pg.evaluate(async to => { while (film.f < to) if (!await film.step(film.f >= to - 4 || film.f >= to - 44 && film.f - film.cut < 44)) return false; return true }, a)) { end = Math.min(end, a); break }          // 头几帧画了不存：影子的底子、换时间的化开都得接上
+        at = z
+        p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-r', String(30 / every), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', rec ? '10' : '20', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', tmp], { stdio: ['pipe', 'inherit', 'inherit'] })
+        const shut = new Promise(r => p.on('close', r)); p.stdin.on('error', () => {})
         for (let f = a; f < z; f += every) {
-          const u = await pg.evaluate(async k => { let u = null; for (let i = 0; i < k; i++) { if (!await film.step(i === 0)) break; if (!i) u = film.shot('image/png') } return u }, every).catch(e => { console.log('[断了]', e.message); process.exit(1) })
-          if (!u) { end = Math.min(end, f); break }
+          const u = await win.pg.evaluate(async k => { let u = null; for (let i = 0; i < k; i++) { if (!await film.step(i === 0)) break; if (!i) u = film.shot('image/png') } if (__app.renderer.getContext().isContextLost()) throw new Error('画布丢了，多半是内存不够'); return u }, every)
+          if (!u) { over = true; break }
           n++
-          if (!p.stdin.write(png(u))) await new Promise(r => p.stdin.once('drain', r))
+          if (!p.stdin.write(png(u))) await Promise.race([shut, new Promise(r => p.stdin.once('drain', r))])
         }
         p.stdin.end()
-      }).catch(e => { if (n) throw e })
+        if (await shut && n) throw new Error('ffmpeg 出错')
+      } catch (e) {
+        console.log(`[重来] ${who} ${a}：${e.message.split('\n')[0]}`)
+        p?.kill(); await win?.close().catch(() => {}); win = null; at = 0
+        if (++bad > 12) throw e
+        back.push(a); continue
+      }
       if (n) await rename(tmp, name(a))
+      if (over) end = Math.min(end, a + n * every)
       done += n
       console.log(`${who} ${a}→${a + n * every} 每帧 ${((Date.now() - t1) / 1000 / Math.max(1, n)).toFixed(2)} 秒；一共画了 ${done} 帧，过了 ${((Date.now() - t0) / 60000).toFixed(0)} 分钟`)
     }
-    await close()
+    await win?.close()
   }
   await Promise.all((rec ? '甲乙' : '甲乙丙丁').split('').map(crew))          // 正片一份占五六个 G 内存，只能两份
   console.log('录完了')
 }
 
 if (job === '合') {
-  const L = (await readdir(out)).filter(f => /^段_\d+\.mp4$/.test(f)).sort(), [to, crf = '18', wide = '1920'] = rest
+  const L = (await readdir(out)).filter(f => (!process.env.TO || f < process.env.TO) && /^段_\d+\.mp4$/.test(f)).sort(), [to, crf = '18', wide = '1920'] = rest
   await writeFile(`${out}/单子.txt`, L.map(f => `file '${path.resolve(out, f)}'`).join('\n'))
   const long = f => new Promise(r => { let s = ''; const p = spawn('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path.join(out, f)]); p.stdout.on('data', d => { s += d }); p.on('close', () => r(+s)) })
   const from = +L[0].match(/\d+/)[0] / 30, len = (L.length - 1) * SEG / 30 + await long(L.at(-1))
