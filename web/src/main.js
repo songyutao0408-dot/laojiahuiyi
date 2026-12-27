@@ -598,7 +598,7 @@ const usual = at => {                                            // 站在这屋
 }
 const EV = at => {                                               // 屋里亮多少：太黑的（傍晚的厨房）也不硬提到发灰
   if (at === 'yard') return time === 'night' && view === 'walk' && !fixed ? .35 : 0          // 夜里在院子里站一会儿，眼睛也会适应一点
-  const e = Math.log2(.2 / usual(at)) - .3 - light.exposure, up = (UP[at] || 0) * (time === 'dusk' ? .3 : 1)          // 傍晚太阳照得进屋，本来就亮
+  const e = Math.log2(.2 / usual(at)) - .3 - light.exposure, up = (UP[at] || 0) * ({ dusk: .4, night: 1 }[time] || (at === 'west' ? 1.6 : 1))          // 傍晚太阳照得进屋，本来就亮
   if (at === 'inner' && glow.lamp) return time === 'night' ? Math.max(-4, e * .8) : Math.max(-1, e)
   if (time === 'night') return Math.max(-4, Math.min(1, e * .8)) + up * .7 + ({ inner: 1.6 }[at] || 0)          // 夜里屋里点着灯，反倒比院子亮
   return Math.max(0, Math.min({ dusk: 7, dawn: 8, noon: 8.6 }[time], e)) + up + ({ inner: .6, kitchen: 1.1 }[at] || 0)
