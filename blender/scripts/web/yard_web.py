@@ -181,7 +181,7 @@ for j in J.values():
         front = [0, -1, 0] if not ew else [-1, 0, 0]
         panes.append(dict(at=to_web(m), w=float(max(d[0], d[1])), h=float(d[2]), rot=-np.pi / 2 if ew else 0, c=[float(v) for v in m], n=front, region='yard' if not ew else 'west'))
 moving = [m for m in moving if any(p['name'] == m['name'] for p in P.list)]
-walk = dict(solids=house_walls() + P.rects(ground), steps=dict(H['steps'], z=H['rect']['z1'], top=FLOOR),
+walk = dict(solids=house_walls() + P.rects(ground) + [['影背墙', -3.3, 6.5, .215, 1.365, 0]], steps=dict(H['steps'], z=H['rect']['z1'], top=FLOOR),
             doors=[[q['door']['x'], H['rect']['z1'] - .12, 'z', q['door']['width']] for q in H['rooms']] + [[K['rect']['x1'] - .12, K['door']['z'], 'x', K['door']['width']], [-1.5, H['rect']['z0'] + .24 + LAYOUT['WEST_ROOM']['innerDoor']['z'], 'x', .8]])
 where = [dict(at=to_web(c), inner=bool(inner(c))) for c in bulbs]
 chimney = [K['chimney'][k] for k in ('x', 'top', 'z')]

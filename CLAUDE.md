@@ -43,6 +43,7 @@ node tools/web_views.mjs 图夹                                                 
 node tools/web_walk.mjs 出.mp4 960 540 进门                                     # 录走路视频：进门 / 里屋 / 厨房 / 东边；`一天 time=dawn` 边走边从清晨换到夜里
 node web/single.mjs web/public/models 出.html [高清] && node tools/single_test.mjs 出.html 图夹 [手机]    # 打单文件，再断网双击打开自检。打两份：小的 114 MB（_s 贴图，手机、传微信），高清 240 MB（电脑）；都不入库
 node web/site.mjs web/public/models docs && node tools/site_test.mjs docs 图夹 [手机]    # 打放到网上的那份（docs/，入库，GitHub Pages 从这个分支的 /docs 发布），再自检；docs/ 不走 LFS（Pages 读不了）；每更新一次仓库就大两百来 MB，攒够了改动再打
+node tools/film.mjs 夹 样；录；声；合 出.mp4                                        # 录成片：镜头路线在 tools/film_route.js（一句一个动作），先“样”出小样看快慢，再“录”正片（1080p 30 帧，五六个小时，断了重跑接着录），“声”算声音，“合”接起来配乐；成片不入库
 # 网址参数：?time=dawn|noon|dusk|night  ?lamp=on  ?tv=on  ?quality=low；截图、录像工具最后一个参数可以带这些
 node tools/web_measure.mjs 机位 焦距 "名:x0,x1,y0,y1"                            # 量线性亮度，和三维软件对数
 ```
