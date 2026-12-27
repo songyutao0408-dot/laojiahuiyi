@@ -101,7 +101,8 @@ if (job === '录' || job === '样') {
 if (job === '合') {
   const L = (await readdir(out)).filter(f => /^段_\d+\.mp4$/.test(f)).sort(), [to, crf = '18', wide = '1920'] = rest
   await writeFile(`${out}/单子.txt`, L.map(f => `file '${path.resolve(out, f)}'`).join('\n'))
-  const from = +L[0].match(/\d+/)[0] / 30, len = +(await new Promise(r => { let s = ''; const p = spawn('ffprobe', ['-v', 'error', '-f', 'concat', '-safe', '0', '-i', `${out}/单子.txt`, '-show_entries', 'format=duration', '-of', 'csv=p=0']); p.stdout.on('data', d => { s += d }); p.on('close', () => r(s)) })) || L.length * SEG / 30
+  const long = f => new Promise(r => { let s = ''; const p = spawn('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path.join(out, f)]); p.stdout.on('data', d => { s += d }); p.on('close', () => r(+s)) })
+  const from = +L[0].match(/\d+/)[0] / 30, len = (L.length - 1) * SEG / 30 + await long(L.at(-1))
   await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${out}/单子.txt`, '-ss', String(from), '-i', `${out}/声.wav`, '-stream_loop', '-1', '-i', path.resolve(here, '../assets/audio/bgm.mp3'),
     '-filter_complex', `[0:v]scale=${wide}:-2:flags=lanczos[v];[1:a]volume=5[s];[2:a]volume=.3,afade=in:d=1.5[m];[s][m]amix=inputs=2:duration=longest:normalize=0,afade=out:st=${(len - 2.5).toFixed(2)}:d=2.5,alimiter=limit=.95[a]`,
     '-map', '[v]', '-map', '[a]', '-t', len.toFixed(3), '-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', to])

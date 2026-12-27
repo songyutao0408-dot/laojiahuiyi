@@ -647,6 +647,7 @@ function tick(dt, t) {
   expose(dt)
   acts.update(dt, t / 1000, view === 'walk' && !fixed ? walk.pos : null)
   play.update(dt, t / 1000)
+  if (blink) expose(0)                                           // 灯是这一步才拉亮的，眼睛当场跟上，不然有一帧全白
   draw(t / 1000)
   if (++n === 2) { app.ready = true; enter() }
   if (tip && t > tip) { tip = 0; $('#help').classList.remove('on') }

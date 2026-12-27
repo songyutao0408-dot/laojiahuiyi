@@ -24,7 +24,7 @@ window.film = (() => {
     const to = E.yaw + near(yaw - E.yaw), cap = (x, m) => max(-m, min(m, x))
     const y0 = E.yaw, p0 = E.pitch
     ;[E.yaw, E.vy] = spring(E.yaw, E.vy, to, E.soft);[E.pitch, E.vp] = spring(E.pitch, E.vp, pitch, E.soft)
-    if (Math.abs(E.vy) > 1.35) { E.vy = cap(E.vy, 1.35); E.yaw = y0 + E.vy * dt }          // 转头最快一秒 77 度，不晃眼
+    if (Math.abs(E.vy) > 1) { E.vy = cap(E.vy, 1); E.yaw = y0 + E.vy * dt }          // 转头最快一秒 57 度，不晃眼
     if (Math.abs(E.vp) > .8) { E.vp = cap(E.vp, .8); E.pitch = p0 + E.vp * dt }
     ;[E.fov, E.vf] = spring(E.fov, E.vf, want.fov, 2);[lift, vl] = spring(lift, vl, want.up, 2.2)
     a.look(E.yaw, E.pitch + sin(stride * 2) * .0022 * min(1, v))
@@ -118,7 +118,7 @@ window.film = (() => {
     yield* go(-3.75, -6.1, { look: [-3.94, 1.4, -8.0], v: .7, fov: 60 }); say('外屋转一圈'); yield* spin(360, 17, [-3, -10, -4, -8, -3], 62)
     // ⑥ 里屋
     say('⑥ 里屋'); yield* go(-2.35, -6.21, { look: [0, 1.4, -6.21], v: .9 }); yield* go(-.75, -6.21, { look: [.9, 1.4, -6.21], v: .8 })
-    yield* go(-.35, -6.1, { look: [-1.33, 1.65, -7.3], v: .6 }); yield* look([-1.33, 1.65, -7.3], .9, 50); yield* act('lamp', 2)
+    yield* go(-.35, -6.1, { look: [-1.33, 1.65, -7.3], v: .6 }); yield* look([-1.33, 1.6, -7.35], 1.9, 50); yield* act('lamp', 1.6)
     say('海报'); yield* go(-.1, -5.95, { look: [-1.4, 1.85, -7.6], v: .5, fov: 52 }); yield* look([-1.4, 1.8, -7.75], 2, 58); yield* look([-1.4, 1.85, -5.3], 2.6, 48)
     say('转一圈'); yield* spin(-330, 17, [0, -8, -6, -8, -10], 62)
     say('造蜡烛的'); yield* go(-.1, -6.0, { look: [.2, 1.1, -4.4], v: .4 }); yield* look([.15, 1.15, -4.4], 3.4, 48); yield* look([.95, 1.15, -5.5], 2.8, 50)
