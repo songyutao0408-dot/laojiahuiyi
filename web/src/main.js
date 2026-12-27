@@ -21,15 +21,17 @@ const touch = matchMedia('(pointer: coarse)').matches
 if (touch) document.body.classList.add('touch')
 window.addEventListener('error', e => { $('#err').textContent = '出错了：' + e.message })
 
-// ------------------------------------------------------------ 画质：高、低两档，跑不动再逐级往下降
+// ------------------------------------------------------------ 画质：高清、流畅两档，页面上点一下就换（setQuality），不用重开；每档里跑不动再逐级往下降
 const weak = touch || (navigator.deviceMemory || 8) < 6 || (navigator.hardwareConcurrency || 8) < 4
-const low = q.get('quality') ? q.get('quality') === 'low' : weak
+const asked = q.get('quality'), kept = (() => { try { return localStorage.getItem('quality') } catch { return null } })()
+let picked = !!(asked || kept)                                    // 人自己挑过：不替他换
+let low = asked ? asked === 'low' : kept ? kept === 'low' : weak
+let lite = asked ? low : weak && low                             // 用小贴图（_s）：电脑上的“流畅”仍用大贴图，不然糊
 const auto = q.get('autoperf') !== 'off'
-const LEVEL = low ? [1.5, 1.25, 1, .8, .65] : [2, 1.5, 1.2, 1, .8, .65]
+const levels = () => [...new Set((!low ? [2, 1.5, 1.25, 1] : touch ? [1.5, 1.25, 1, .8, .65] : [1, .85, .7]).map(v => Math.min(devicePixelRatio, v)))]          // 高清不低于屏幕的一比一
 let level = 0
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: q.has('hold') })
-renderer.setPixelRatio(Math.min(devicePixelRatio, LEVEL[0]))
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.BasicShadowMap
 renderer.shadowMap.autoUpdate = false
@@ -38,6 +40,7 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace
 document.body.prepend(renderer.domElement)
 const cv = renderer.domElement
 
+const soft = /swiftshader|llvmpipe|basic render|software/i.test((g => { const x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) })(renderer.getContext()))          // 没用上显卡，全靠处理器硬画
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(45, 1, .05, 600)
 const orbit = new OrbitControls(camera, cv)
@@ -50,10 +53,12 @@ quad.frustumCulled = false
 
 function resize() {
   const w = innerWidth, h = innerHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVEL[level]))
+  const L = levels(), fine = L[level = Math.min(level, L.length - 1)], full = low ? Math.min(devicePixelRatio, 1.5) : fine
+  renderer.setPixelRatio(full)
   renderer.setSize(w, h)
-  const s = renderer.getDrawingBufferSize(new THREE.Vector2())
+  const s = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(fine / full).floor()          // 流畅：场景画小一点，最后一遍放大、把边收利落
   rt.setSize(s.x, s.y)
+  if (out) { out.uniforms.crisp.value = low && fine < full ? .8 : 0; out.uniforms.px.value.set(1 / s.x, 1 / s.y) }
   camera.aspect = w / h
   camera.updateProjectionMatrix()
 }
@@ -162,7 +167,7 @@ const ui = {
 addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && app.ready) play?.first() })
 let acts, play
 
-const app = window.__app = { THREE, scene, camera, controls: orbit, renderer, input, setView, ready: false, low }
+const app = window.__app = { THREE, scene, camera, controls: orbit, renderer, input, setView, ready: false, get low() { return low } }
 
 // ------------------------------------------------------------ 加载
 const man = new THREE.LoadingManager().setURLModifier(redirect)
@@ -265,9 +270,9 @@ async function region(r, say = () => {}) {
     raw(r + '.bin').then(tick),
     Promise.all(own.map(n => layers[n]?.[r] ? lightmap(`${n}_${r}`) : null)),
   ])
-  const max = Math.min(low ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), maps = {}
+  const mini = lite, max = Math.min(mini ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), maps = {}
   await Promise.all(I.pages.flatMap(p => ['color', 'normal', 'orm'].map(async k => {
-    const x = tick(await unpack(await raw(page(`${p}_${k}`, low))))
+    const x = tick(await unpack(await raw(page(`${p}_${k}`, mini))))
     x.colorSpace = k === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace
     x.anisotropy = max
     ;(maps[p] ||= {})[k] = x
@@ -297,6 +302,7 @@ async function region(r, say = () => {}) {
     o.updateMatrix()
     o.matrixAutoUpdate = false
     if (cut === '纱') o.renderOrder = 6
+    if (!who && !touch && !o.material.transparent && !o.material.alphaTest) front.add(twin(o))
     if (who) o = acts.bind(o, o.name.slice(2))
     group.add(o)
   }
@@ -324,7 +330,7 @@ async function region(r, say = () => {}) {
       group.add(acts.bind(src, i.actor))
       continue
     }
-    const count = low && i.count > 400 ? Math.ceil(i.count * .6) : i.count
+    const count = i.count
     const geo = src.geometry.clone()
     geo.setAttribute('sky', new THREE.InstancedBufferAttribute(new Float32Array(bin, i.offset + i.count * 64, count), 1))
     const g = new THREE.InstancedMesh(geo, m, count)
@@ -338,10 +344,11 @@ async function region(r, say = () => {}) {
     g.castShadow = !['土粒', '毛', '野草', '杨树'].includes(i.kind)
     g.receiveShadow = i.kind !== '杨树'
     g.computeBoundingSphere()
+    if (count > 400) { grass.push({ g, count }); if (low) g.count = Math.ceil(count * .6) }
     group.add(g)
   }
   while (dress.t !== time) dress = await skin(time, r, light)           // 加载到一半换了时间
-  R[r] = { gain, lights: L, group }
+  R[r] = { gain, lights: L, group, maps, mini }
   wear(r, dress)
   shine()
   scene.add(group)
@@ -519,6 +526,7 @@ async function start() {
   const [first, ...more] = await Promise.all([common(time), raw('look.bin').then(loadLook), get('yard.json'), get('layers.json')])
   ;[look, info, layers] = more
   out = quad.material = makeOutput(look)
+  resize()
   pmrem = new THREE.PMREMGenerator(renderer)
   ktx = new KTX2Loader(man).setTranscoderPath(decoder).detectSupport(renderer)
   plug()
@@ -528,7 +536,7 @@ async function start() {
 
   sun = new THREE.DirectionalLight()
   sun.castShadow = true
-  softShadows(low ? 'low' : 'high')
+  softShadows()
   Object.assign(sun.shadow.camera, { left: -RAD, right: RAD, top: RAD, bottom: -RAD, near: 1, far: 70 })
   sun.shadow.mapSize.setScalar(low ? 2048 : 4096)
   sun.shadow.bias = -.00012
@@ -557,9 +565,9 @@ async function start() {
     camera.position.set(...fixed.slice(0, 3))
     camera.lookAt(...fixed.slice(3))
   }
-  Object.assign(app, { sun, out, rt, info, walk, acts, play, sound, glow, setTime, regions: R, whereAt, look: (a, b) => { yaw = a; pitch = b } })
+  Object.assign(app, { sun, out, rt, info, walk, acts, play, sound, glow, setTime, regions: R, whereAt, setQuality, look: (a, b) => { yaw = a; pitch = b } })
   Object.defineProperties(app, { yaw: { get: () => yaw }, pitch: { get: () => pitch }, view: { get: () => view }, light: { get: () => light }, time: { get: () => time } })
-  const rest = (async () => { for (const r of ['kitchen', 'west', 'east']) await region(r); $('#more').classList.remove('on'); app.all = true })()
+  const rest = (async () => { for (const r of ['kitchen', 'west', 'east']) await region(r); $('#more').classList.remove('on'); app.all = true; if (!low && Object.values(R).some(r => r.mini)) sharper() })()
   if (fixed || q.get('wait')) await rest
   else { $('#more').classList.add('on'); rest.catch(fail) }
   // 自检拍照用：摆好机位画一张
@@ -581,6 +589,54 @@ async function start() {
   if (!q.get('hold')) renderer.setAnimationLoop(frame)
 }
 
+// 换画质：当场换，人还站在原地。流畅省的是影子的细腻、抗锯齿和画的大小
+const grass = []
+let hinted = false, told = false
+function setQuality(v, by) {
+  if (by) { picked = true; try { touch && v === 'high' ? localStorage.removeItem('quality') : localStorage.setItem('quality', v) } catch {} }          // 手机不记高清：万一内存不够，重开还是能进
+  const to = v === 'low'
+  if (to !== low) {
+    low = to; level = slow = 0; ema = 0; n = Math.min(n, 3)
+    rt.dispose(); rt.samples = low ? 2 : 4
+    resize()
+    for (const { g, count } of grass) g.count = low ? Math.ceil(count * .6) : count
+    if (sun) {
+      sun.shadow.mapSize.setScalar(low ? 2048 : 4096)
+      sun.shadow.map?.dispose(); sun.shadow.map = null
+      const s = makeSmoke(info.chimney, low).material
+      s.uniforms = smoke.material.uniforms; smoke.material.dispose(); smoke.material = s
+    }
+    dirty = 3
+  }
+  marks()
+  if (!low) return sharper()
+}
+const marks = () => { for (const b of document.querySelectorAll('#quality button')) { const on = (b.dataset.q === 'low') === low; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) } }
+for (const b of document.querySelectorAll('#quality button')) b.addEventListener('click', () => setQuality(b.dataset.q, '人'))
+marks()
+// 原来用的小贴图，换高清时一张张换成大的；手机内存小，只换颜色那张
+let busy = null
+function sharper() {
+  lite = false
+  return busy ||= (async () => {
+    const b = $('#quality [data-q=high]')
+    b.classList.add('wait')
+    try {
+      for (const r in R) if (R[r].mini) {
+        for (const [p, m] of Object.entries(R[r].maps)) for (const k of touch ? ['color'] : ['color', 'normal', 'orm']) {
+          if (low) return
+          const from = page(`${p}_${k}`, false), x = m[k]
+          if (from === page(`${p}_${k}`, true) || x.userData.big) continue
+          const y = await unpack(await raw(from)), { colorSpace } = x
+          x.dispose(); x.copy(y); x.colorSpace = colorSpace; x.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); x.userData.big = true; x.needsUpdate = true
+        }
+        R[r].mini = false
+      }
+    } catch (e) { console.error(e); say('高清贴图没下完，过会儿再点一次「高清」') } finally { b.classList.remove('wait'); busy = null }
+  })()
+}
+const say = s => { $('#help').textContent = s; $('#help').classList.add('on'); tip = performance.now() + 7000 }
+
 // 影子图跟着人走：院子整个罩得住，走出大门才挪
 function aim(x, z) {
   const d = new THREE.Vector3(...light.sun.dir), c = new THREE.Vector3(x, 0, z)
@@ -588,6 +644,17 @@ function aim(x, z) {
   sun.target.position.copy(c)
   sun.target.updateMatrixWorld()
 }
+
+// 电脑上先把墙、地这些实心的只画一遍远近，后面被挡住的就不用再算颜色和影子。往后让一点点，两遍算得有出入也不会露窟窿
+const front = new THREE.Scene(), flat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 })
+front.matrixWorldAutoUpdate = false
+function twin(o) {
+  const m = new THREE.Mesh(o.geometry, flat)
+  m.matrixWorld = o.matrixWorld                                    // 同一个矩阵：门开了跟着动
+  m.userData.of = o
+  return m
+}
+app.front = front
 
 // ------------------------------------------------------------ 每一帧
 let last = performance.now(), n = 0, slow = 0, ema = 0, ev = null
@@ -612,7 +679,16 @@ function frame() {
   app.fps = 1 / ema
   if (auto && !fixed && n > 90 && !document.hidden) {             // 连着两秒低于 28 帧就降一级
     slow = app.fps < 28 ? slow + dt : 0
-    if (slow > 2 && level < LEVEL.length - 1) { level++; slow = 0; ema = 1 / 40; resize() }
+    if (slow > 2) {
+      slow = 0
+      if (soft && !told) { told = true; say('浏览器没用上显卡，所以卡：到浏览器设置里打开「硬件加速」（图形加速），再重开浏览器') }
+      if (level < levels().length - 1) { level++; ema = 1 / 40; resize() }
+      else if (!low && picked) { if (!hinted && !soft) say('觉得卡，就点一下「流畅」'); hinted = true }
+      else if (!low) {
+        setQuality('low')
+        if (!soft) say('这台机器跑高清有点吃力，先换成了「流畅」；想看高清，点一下「高清」就换回来')
+      }
+    }
   }
 }
 
@@ -699,9 +775,16 @@ function draw(s) {
   const k = melt ? 1 - (s - melt) / 1.2 : 0
   out.uniforms.fade.value = k > 0 ? k * k * (3 - 2 * k) : 0
   if (k <= 0) melt = 0
-  if (dirty > 0 || n % (low ? 3 : 2) === 0 || shade.every) { shade.full = true; dirty-- }
+  if (dirty > 0 || n % (low ? 6 : 2) === 0 || shade.every) { shade.full = true; dirty-- }
   renderer.setRenderTarget(rt)
+  if (front.children.length && front.visible) {
+    scene.updateMatrixWorld()
+    for (const m of front.children) m.visible = m.userData.of.visible
+    renderer.render(front, camera)
+    renderer.autoClear = false
+  }
   renderer.render(scene, camera)
+  renderer.autoClear = true
   renderer.setRenderTarget(null)
   out.uniforms.tScene.value = rt.texture
   renderer.render(quad, quadCam)

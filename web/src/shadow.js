@@ -1,7 +1,7 @@
 // 影子：离挡光的东西越远越虚（太阳不是一个点），贴着墙根的地方是实的
 import * as THREE from 'three'
 
-export function softShadows(quality) {
+export function softShadows() {
   // shadowRadius 借来放：影子图上，每单位深度差对应的虚边半径（0..1 的图坐标），太阳月亮大小不一样
   const C = THREE.ShaderChunk
   const a = C.shadowmap_pars_fragment
@@ -9,7 +9,7 @@ export function softShadows(quality) {
   const i = a.lastIndexOf(mark)                                  // 最后一个就是 Basic 那种
   const j = a.indexOf('return mix( 1.0, shadow, shadowIntensity );', i)
   const k = a.indexOf('}', j) + 1
-  const [nb, nf] = quality === 'low' ? [6, 8] : [14, 26]
+  // 取多少个点看影子图多大：4096 是高清，2048 是流畅。这样换画质不用重编材质
   C.shadowmap_pars_fragment = a.slice(0, i) + `
     float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
     vec2 disk(int i, float n, float phi){ float r = sqrt((float(i) + .5) / n), t = float(i) * 2.39996323 + phi; return vec2(cos(t), sin(t)) * r; }
@@ -26,15 +26,17 @@ export function softShadows(quality) {
       if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1. || shadowCoord.z > 1.) return 1.;
       float phi = ign(gl_FragCoord.xy) * 6.2831853, z = shadowCoord.z, sum = 0., n = 0.;
       float reach = shadowRadius * .35;
-      for (int i = 0; i < ${nb}; i++) {
-        float d = textureLod(shadowMap, uv + disk(i, ${nb}., phi) * reach, 0.).r;
+      bool hi = shadowMapSize.x > 3000.; int nb = hi ? 14 : 6, nf = hi ? 26 : 8;
+      for (int i = 0; i < 14; i++) {
+        if (i >= nb) break;
+        float d = textureLod(shadowMap, uv + disk(i, float(nb), phi) * reach, 0.).r;
         if (d < z - .00005) { sum += d; n += 1.; }
       }
       if (n < .5) return 1.;
       float r = clamp((z - sum / n) * shadowRadius, .9 / shadowMapSize.x, reach);
       float s = 0.;
-      for (int i = 0; i < ${nf}; i++) s += lit1(shadowMap, uv + disk(i, ${nf}., phi) * r, shadowMapSize, z);
-      return mix(1., s / ${nf}., shadowIntensity);
+      for (int i = 0; i < 26; i++) { if (i >= nf) break; s += lit1(shadowMap, uv + disk(i, float(nf), phi) * r, shadowMapSize, z); }
+      return mix(1., s / float(nf), shadowIntensity);
     }` + a.slice(k)
 }
 
